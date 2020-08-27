@@ -1,1 +1,1 @@
-CREATE TABLE venues ();
+CREATE TABLE venues (name text);

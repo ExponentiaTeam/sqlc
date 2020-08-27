@@ -2,7 +2,10 @@
 
 package querytest
 
-import ()
+import (
+	"database/sql"
+)
 
 type Venue struct {
+	Name sql.NullString
 }
