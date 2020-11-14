@@ -4,10 +4,11 @@ package com.example.jets
 
 import java.sql.Connection
 import java.sql.SQLException
+import java.sql.Statement
 
 interface Queries {
   @Throws(SQLException::class)
-  fun countPilots(): Long
+  fun countPilots(): Long?
   
   @Throws(SQLException::class)
   fun deletePilot(id: Int)
