@@ -79,12 +79,12 @@ func TestInformationSchema(t *testing.T) {
 
 			// Check for required columns
 			requiredCols := map[string]bool{
-				"table_catalog":   false,
-				"table_schema":    false,
-				"table_name":      false,
-				"column_name":     false,
+				"table_catalog":    false,
+				"table_schema":     false,
+				"table_name":       false,
+				"column_name":      false,
 				"ordinal_position": false,
-				"data_type":       false,
+				"data_type":        false,
 			}
 
 			for _, col := range table.Columns {
