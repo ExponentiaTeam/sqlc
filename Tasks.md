@@ -14,12 +14,12 @@ Prep work:
 
 ### Engine Structure (Priority: P0)
 
-- [ ] Create `internal/engine/bigquery/` directory structure
-- [ ] Implement `catalog.go` - BigQuery catalog with INFORMATION_SCHEMA support
-- [ ] Implement `parse.go` - SQL parser for GoogleSQL syntax
-- [ ] Implement `convert.go` - Type conversions between BigQuery types and Go types
-- [ ] Implement `reserved.go` - BigQuery/GoogleSQL reserved keywords
-- [ ] Create `information_schema.go` - BigQuery INFORMATION_SCHEMA tables and views
+- [x] Create `internal/engine/bigquery/` directory structure
+- [x] Implement `catalog.go` - BigQuery catalog with INFORMATION_SCHEMA support
+- [x] Implement `parse.go` - SQL parser for GoogleSQL syntax (structure ready, needs full parser)
+- [x] Implement `convert.go` - Type conversions between BigQuery types and Go types
+- [x] Implement `reserved.go` - BigQuery/GoogleSQL reserved keywords
+- [x] Create `information_schema.go` - BigQuery INFORMATION_SCHEMA tables and views
 
 ### Parser Implementation (Priority: P0)
 
@@ -33,25 +33,25 @@ Prep work:
 
 ### Type System (Priority: P0)
 
-- [ ] Implement basic type mappings:
-  - [ ] INT64, FLOAT64, NUMERIC, BIGNUMERIC
-  - [ ] STRING, BYTES
-  - [ ] BOOL
-  - [ ] DATE, DATETIME, TIME, TIMESTAMP
-- [ ] Implement complex type mappings:
-  - [ ] ARRAY types
-  - [ ] STRUCT types
-  - [ ] GEOGRAPHY, JSON types
-- [ ] Create `internal/codegen/golang/bigquery_type.go` for Go type generation
+- [x] Implement basic type mappings:
+  - [x] INT64, FLOAT64, NUMERIC, BIGNUMERIC
+  - [x] STRING, BYTES
+  - [x] BOOL
+  - [x] DATE, DATETIME, TIME, TIMESTAMP
+- [x] Implement complex type mappings:
+  - [x] ARRAY types (basic support, needs parser for full implementation)
+  - [x] STRUCT types (basic support, needs parser for full implementation)
+  - [x] GEOGRAPHY, JSON types
+- [x] Create `internal/codegen/golang/bigquery_type.go` for Go type generation
 
 ## Phase 2: Integration & Configuration
 
 ### Compiler Integration (Priority: P1)
 
-- [ ] Register BigQuery engine in `internal/compiler/engine.go`
-- [ ] Add `EngineBigQuery` constant to `internal/config/config.go`
-- [ ] Update compiler to handle BigQuery engine case
-- [ ] Implement BigQuery-specific selector if needed
+- [x] Register BigQuery engine in `internal/compiler/engine.go`
+- [x] Add `EngineBigQuery` constant to `internal/config/config.go`
+- [x] Update compiler to handle BigQuery engine case
+- [x] Implement BigQuery-specific selector if needed (using default selector)
 
 ### Configuration Support (Priority: P1)
 
@@ -63,17 +63,17 @@ Prep work:
 
 ### Test Utilities (Priority: P1)
 
-- [ ] Create `internal/sqltest/local/bigquery.go` following PostgreSQL pattern
-- [ ] Implement BigQuery emulator integration or test setup
-- [ ] Support `BIGQUERY_PROJECT_ID` environment variable for tests
-- [ ] Handle BigQuery authentication (service account, etc.)
+- [x] Create `internal/sqltest/local/bigquery.go` following PostgreSQL pattern
+- [x] Implement BigQuery emulator integration or test setup
+- [x] Support `BIGQUERY_PROJECT_ID` environment variable for tests
+- [x] Handle BigQuery authentication (service account, etc.)
 
 ### Unit Tests (Priority: P1)
 
-- [ ] Write unit tests for `catalog.go`
-- [ ] Write unit tests for type conversions in `convert.go`
-- [ ] Write parser tests for GoogleSQL syntax
-- [ ] Write tests for reserved keywords handling
+- [x] Write unit tests for `catalog.go`
+- [x] Write unit tests for type conversions in `convert.go`
+- [ ] Write parser tests for GoogleSQL syntax (pending full parser implementation)
+- [x] Write tests for reserved keywords handling
 
 ### Integration Tests (Priority: P2)
 
@@ -87,7 +87,7 @@ Prep work:
 
 ### Example Projects (Priority: P2)
 
-- [ ] Create `examples/authors/bigquery/` (simple example)
+- [x] Create `examples/authors/bigquery/` (simple example)
 - [ ] Create `examples/booktest/bigquery/` (medium complexity)
 - [ ] Create `examples/ondeck/bigquery/` (complex example)
 - [ ] Create `examples/batch/bigquery/` (batch operations)
