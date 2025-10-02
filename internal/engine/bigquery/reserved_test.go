@@ -102,9 +102,9 @@ func TestReservedKeywordCaseInsensitive(t *testing.T) {
 
 	for _, keyword := range keywords {
 		variations := []string{
-			keyword,                    // UPPERCASE
-			toLower(keyword),          // lowercase
-			toMixedCase(keyword),      // MiXeDcAsE
+			keyword,              // UPPERCASE
+			toLower(keyword),     // lowercase
+			toMixedCase(keyword), // MiXeDcAsE
 		}
 
 		for _, variation := range variations {
