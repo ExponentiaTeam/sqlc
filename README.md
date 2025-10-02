@@ -27,6 +27,8 @@ Check out [an interactive example](https://play.sqlc.dev/) to see it in action, 
 - SQLite
 - BigQuery (experimental - in development)
 
+> **Note for BigQuery Development**: The BigQuery engine uses [go-zetasql](https://github.com/goccy/go-zetasql) which includes C++ dependencies via cgo. The first build can take 3+ minutes to compile. Subsequent builds use Go's build cache and are much faster.
+
 ## Supported languages
 
 - [sqlc-gen-go](https://github.com/sqlc-dev/sqlc-gen-go)
