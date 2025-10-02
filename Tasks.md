@@ -1,0 +1,172 @@
+
+The challenge:
+Add BigQuery support to sqlc library.
+
+Prep work:
+
+- [x] follow docs/CONTRIBUTING.md guide if it doesn't exist then have a look a the project good pratices, coding style and conventions, document it under `docs/CONTRIBUTING.md` this can serve as guide for future contributors, you can also evolve this guide over time.
+- [x] Suggest CLAUDE.md optimizations, now that you are familiar with the project structure, you can add to this file additional instructions and suggest ignore patterns if you see certain folders/files irrelevant as context to achieve the goal of the challenge.
+- [x] Complete this file Tasks list with what other tasks are needed to give full support to BigQuery matching postgres implementation in completeness, quality and tests.
+        for example, searching postgres in the codebase we find that there is a folder `internal/sqltest/local/postgres`
+
+
+## Phase 1: Core Engine Implementation
+
+### Engine Structure (Priority: P0)
+
+- [ ] Create `internal/engine/bigquery/` directory structure
+- [ ] Implement `catalog.go` - BigQuery catalog with INFORMATION_SCHEMA support
+- [ ] Implement `parse.go` - SQL parser for GoogleSQL syntax
+- [ ] Implement `convert.go` - Type conversions between BigQuery types and Go types
+- [ ] Implement `reserved.go` - BigQuery/GoogleSQL reserved keywords
+- [ ] Create `information_schema.go` - BigQuery INFORMATION_SCHEMA tables and views
+
+### Parser Implementation (Priority: P0)
+
+- [ ] Set up BigQuery SQL parser (consider using existing PostgreSQL parser as base)
+- [ ] Handle GoogleSQL-specific syntax:
+  - [ ] Backtick identifiers (e.g., `table_name`)
+  - [ ] STRUCT type literals
+  - [ ] ARRAY type literals
+  - [ ] Parameterized types (e.g., STRING(100))
+  - [ ] Table path syntax (e.g., `project.dataset.table`)
+
+### Type System (Priority: P0)
+
+- [ ] Implement basic type mappings:
+  - [ ] INT64, FLOAT64, NUMERIC, BIGNUMERIC
+  - [ ] STRING, BYTES
+  - [ ] BOOL
+  - [ ] DATE, DATETIME, TIME, TIMESTAMP
+- [ ] Implement complex type mappings:
+  - [ ] ARRAY types
+  - [ ] STRUCT types
+  - [ ] GEOGRAPHY, JSON types
+- [ ] Create `internal/codegen/golang/bigquery_type.go` for Go type generation
+
+## Phase 2: Integration & Configuration
+
+### Compiler Integration (Priority: P1)
+
+- [ ] Register BigQuery engine in `internal/compiler/engine.go`
+- [ ] Add `EngineBigQuery` constant to `internal/config/config.go`
+- [ ] Update compiler to handle BigQuery engine case
+- [ ] Implement BigQuery-specific selector if needed
+
+### Configuration Support (Priority: P1)
+
+- [ ] Add BigQuery configuration options to config schema
+- [ ] Support BigQuery connection strings/credentials
+- [ ] Document BigQuery configuration in examples
+
+## Phase 3: Testing Infrastructure
+
+### Test Utilities (Priority: P1)
+
+- [ ] Create `internal/sqltest/local/bigquery.go` following PostgreSQL pattern
+- [ ] Implement BigQuery emulator integration or test setup
+- [ ] Support `BIGQUERY_PROJECT_ID` environment variable for tests
+- [ ] Handle BigQuery authentication (service account, etc.)
+
+### Unit Tests (Priority: P1)
+
+- [ ] Write unit tests for `catalog.go`
+- [ ] Write unit tests for type conversions in `convert.go`
+- [ ] Write parser tests for GoogleSQL syntax
+- [ ] Write tests for reserved keywords handling
+
+### Integration Tests (Priority: P2)
+
+- [ ] Create end-to-end test cases in `internal/endtoend/testdata/`
+- [ ] Test basic CRUD operations
+- [ ] Test complex queries with JOINs
+- [ ] Test ARRAY and STRUCT handling
+- [ ] Test generated code compilation and execution
+
+## Phase 4: Examples & Documentation
+
+### Example Projects (Priority: P2)
+
+- [ ] Create `examples/authors/bigquery/` (simple example)
+- [ ] Create `examples/booktest/bigquery/` (medium complexity)
+- [ ] Create `examples/ondeck/bigquery/` (complex example)
+- [ ] Create `examples/batch/bigquery/` (batch operations)
+- [ ] Add BigQuery-specific example showcasing ARRAY/STRUCT types
+
+### Documentation (Priority: P2)
+
+- [ ] Update README.md to mention BigQuery support
+- [ ] Create BigQuery-specific documentation
+- [ ] Document GoogleSQL syntax support and limitations
+- [ ] Create migration guide from PostgreSQL to BigQuery
+- [ ] Add BigQuery configuration examples
+
+### Code Generation Templates (Priority: P2)
+
+- [ ] Verify existing Go templates work with BigQuery types
+- [ ] Add BigQuery-specific templates if needed
+- [ ] Test generated code with BigQuery driver
+
+## Phase 5: Advanced Features
+
+### Analyzer Support (Priority: P3)
+
+- [ ] Create `internal/engine/bigquery/analyzer/` if needed
+- [ ] Implement static analysis for BigQuery-specific patterns
+- [ ] Add linting rules for BigQuery best practices
+
+### Additional Engine Features (Priority: P3)
+
+- [ ] Support for BigQuery Standard SQL vs Legacy SQL
+- [ ] Support for user-defined functions (UDFs)
+- [ ] Support for scripting statements
+- [ ] Support for DDL statements (CREATE TABLE, ALTER, etc.)
+- [ ] Support for DML statements (INSERT, UPDATE, DELETE)
+
+### BigQuery-Specific Optimizations (Priority: P3)
+
+- [ ] Handle partitioned tables
+- [ ] Handle clustered tables
+- [ ] Support for INFORMATION_SCHEMA query optimizations
+- [ ] Implement catalog caching for performance
+
+## Phase 6: Quality Assurance
+
+### Code Quality (Priority: P1)
+
+- [ ] Run `gofmt` on all new code
+- [ ] Run `go vet` and fix any issues
+- [ ] Ensure all tests pass with `go test ./...`
+- [ ] Add code coverage checks for BigQuery engine
+
+### Performance Testing (Priority: P3)
+
+- [ ] Benchmark parser performance
+- [ ] Benchmark type conversion performance
+- [ ] Compare with PostgreSQL engine performance
+
+### Compatibility Testing (Priority: P2)
+
+- [ ] Test with different BigQuery client library versions
+- [ ] Test with BigQuery emulator
+- [ ] Test with real BigQuery instance
+- [ ] Verify generated code works with different Go versions
+
+## Phase 7: Release Preparation
+
+### Final Documentation (Priority: P1)
+
+- [ ] Update CHANGELOG with BigQuery support
+- [ ] Create announcement blog post or documentation
+- [ ] Update website/playground to include BigQuery
+
+### Community & Support (Priority: P2)
+
+- [ ] Create GitHub issues for known limitations
+- [ ] Prepare FAQ for BigQuery support
+- [ ] Update Discord/community channels about new engine
+
+Context:
+
+- Bigquery syntax is called GoogleSQL, for simplicity shake we'll bigquery to name things,
+   <rule> We only use GoogleSQL name when writting documentation / tutorial to refer to the syntax name properly.</rule>
