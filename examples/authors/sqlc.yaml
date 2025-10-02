@@ -48,6 +48,8 @@ sql:
   queries: bigquery/query.sql
   engine: bigquery
   database:
+    # BigQuery URI format: project-id or bigquery://project-id/dataset
+    # Authentication via GOOGLE_APPLICATION_CREDENTIALS environment variable
     uri: "${BIGQUERY_PROJECT_ID}"
   rules:
   - sqlc/db-prepare
@@ -55,6 +57,8 @@ sql:
     go:
       package: authors
       out: bigquery
+      # BigQuery doesn't use prepared statements
+      emit_prepared_queries: false
 rules:
 - name: postgresql-query-too-costly
   message: "Too costly"
