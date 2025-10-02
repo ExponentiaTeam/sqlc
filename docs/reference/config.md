@@ -38,6 +38,7 @@ Each mapping in the `sql` collection has the following keys:
   - An human-friendly identifier for this query set. Optional.
 - `engine`:
   - One of `postgresql`, `mysql`, `sqlite`, or `bigquery` (experimental).
+  - BigQuery uses GoogleSQL syntax. See [BigQuery guide](../howto/bigquery.md) for details.
 - `schema`:
   - Directory of SQL migrations or path to single SQL file; or a list of paths.
 - `queries`:
@@ -96,12 +97,13 @@ The `database` mapping supports the following keys:
 - `managed`:
   - If true, connect to a [managed database](../howto/managed-databases.md). Defaults to `false`.
 - `uri`:
-  - Database connection URI
+  - Database connection URI. Format varies by engine.
 
 The `uri` string can contain references to environment variables using the `${...}`
 syntax. In the following example, the connection string will have the value of
 the `PG_PASSWORD` environment variable set as its password.
 
+**PostgreSQL example:**
 ```yaml
 version: '2'
 sql:
@@ -115,6 +117,23 @@ sql:
       package: authors
       out: postgresql
 ```
+
+**BigQuery example:**
+```yaml
+version: '2'
+sql:
+- schema: schema.sql
+  queries: query.sql
+  engine: bigquery
+  database:
+    uri: ${BIGQUERY_PROJECT_ID}
+  gen:
+    go:
+      package: authors
+      out: bigquery
+```
+
+For BigQuery, the URI typically contains just the project ID. Authentication is handled via the `GOOGLE_APPLICATION_CREDENTIALS` environment variable. See the [BigQuery guide](../howto/bigquery.md#authentication) for more details.
 
 ### analyzer
 
