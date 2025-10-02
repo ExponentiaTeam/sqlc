@@ -1,0 +1,109 @@
+package bigquery
+
+import "strings"
+
+// IsReservedKeyword checks if a string is a reserved keyword in GoogleSQL
+// Reference: https://cloud.google.com/bigquery/docs/reference/standard-sql/lexical#reserved_keywords
+func (p *Parser) IsReservedKeyword(s string) bool {
+	switch strings.ToUpper(s) {
+	case "ALL":
+	case "AND":
+	case "ANY":
+	case "ARRAY":
+	case "AS":
+	case "ASC":
+	case "ASSERT_ROWS_MODIFIED":
+	case "AT":
+	case "BETWEEN":
+	case "BY":
+	case "CASE":
+	case "CAST":
+	case "COLLATE":
+	case "CONTAINS":
+	case "CREATE":
+	case "CROSS":
+	case "CUBE":
+	case "CURRENT":
+	case "DEFAULT":
+	case "DEFINE":
+	case "DESC":
+	case "DISTINCT":
+	case "ELSE":
+	case "END":
+	case "ENUM":
+	case "ESCAPE":
+	case "EXCEPT":
+	case "EXCLUDE":
+	case "EXISTS":
+	case "EXTRACT":
+	case "FALSE":
+	case "FETCH":
+	case "FOLLOWING":
+	case "FOR":
+	case "FROM":
+	case "FULL":
+	case "GROUP":
+	case "GROUPING":
+	case "GROUPS":
+	case "HASH":
+	case "HAVING":
+	case "IF":
+	case "IGNORE":
+	case "IN":
+	case "INNER":
+	case "INTERSECT":
+	case "INTERVAL":
+	case "INTO":
+	case "IS":
+	case "JOIN":
+	case "LATERAL":
+	case "LEFT":
+	case "LIKE":
+	case "LIMIT":
+	case "LOOKUP":
+	case "MERGE":
+	case "NATURAL":
+	case "NEW":
+	case "NO":
+	case "NOT":
+	case "NULL":
+	case "NULLS":
+	case "OF":
+	case "ON":
+	case "OR":
+	case "ORDER":
+	case "OUTER":
+	case "OVER":
+	case "PARTITION":
+	case "PRECEDING":
+	case "PROTO":
+	case "QUALIFY":
+	case "RANGE":
+	case "RECURSIVE":
+	case "RESPECT":
+	case "RIGHT":
+	case "ROLLUP":
+	case "ROWS":
+	case "SELECT":
+	case "SET":
+	case "SOME":
+	case "STRUCT":
+	case "TABLESAMPLE":
+	case "THEN":
+	case "TO":
+	case "TREAT":
+	case "TRUE":
+	case "UNBOUNDED":
+	case "UNION":
+	case "UNNEST":
+	case "USING":
+	case "WHEN":
+	case "WHERE":
+	case "WINDOW":
+	case "WITH":
+	case "WITHIN":
+	default:
+		return false
+	}
+	return true
+}
