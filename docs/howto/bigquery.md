@@ -452,7 +452,8 @@ export BIGQUERY_PROJECT_ID="your-project-id"
 
 ## Next Steps
 
+- Review the [BigQuery Configuration Examples](./bigquery-config-examples.md) for comprehensive configuration patterns
 - Review the [GoogleSQL reference documentation](https://cloud.google.com/bigquery/docs/reference/standard-sql/)
 - Explore the [BigQuery examples](../../examples/)
-- Check the [Migration Guide](../guides/postgresql-to-bigquery.md) if migrating from PostgreSQL
-- Review [BigQuery syntax support](../reference/bigquery-syntax.md) for current limitations
+- Check the [Configuration Reference](../reference/config.md) for all available options
+- Review [Environment Variables](../reference/environment-variables.md) for BigQuery-specific variables
