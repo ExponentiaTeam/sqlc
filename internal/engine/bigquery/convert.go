@@ -58,18 +58,18 @@ func ConvertBigQueryType(typeName string) (*ast.TypeName, error) {
 	}
 
 	// Check for ARRAY types
-	// Arrays are declared as ARRAY<TYPE>
-	if len(typeName) > 6 && typeName[:5] == "ARRAY" {
+	// Arrays are declared as ARRAY<TYPE> or just ARRAY
+	if typeName == "ARRAY" || (len(typeName) > 5 && typeName[:5] == "ARRAY") {
 		return &ast.TypeName{
-			Name:    "ARRAY",
-			IsArray: true,
-			// TODO: Parse the element type from ARRAY<TYPE>
+			Name: "ARRAY",
+			// TODO: Parse the element type from ARRAY<TYPE> and store properly
+			// Note: Array handling will need to be implemented when parser is ready
 		}, nil
 	}
 
 	// Check for STRUCT types
-	// Structs are declared as STRUCT<field1 TYPE1, field2 TYPE2, ...>
-	if len(typeName) > 7 && typeName[:6] == "STRUCT" {
+	// Structs are declared as STRUCT<field1 TYPE1, field2 TYPE2, ...> or just STRUCT
+	if typeName == "STRUCT" || (len(typeName) > 6 && typeName[:6] == "STRUCT") {
 		return &ast.TypeName{
 			Name: "STRUCT",
 			// TODO: Parse struct fields
@@ -85,7 +85,7 @@ func ConvertBigQueryType(typeName string) (*ast.TypeName, error) {
 
 // IsArrayType checks if a type is an ARRAY type
 func IsArrayType(typeName *ast.TypeName) bool {
-	return typeName != nil && (typeName.IsArray || typeName.Name == "ARRAY")
+	return typeName != nil && typeName.Name == "ARRAY"
 }
 
 // IsStructType checks if a type is a STRUCT type

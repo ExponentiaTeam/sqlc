@@ -16,8 +16,8 @@ Prep work:
 
 - [x] Create `internal/engine/bigquery/` directory structure
 - [x] Implement `catalog.go` - BigQuery catalog with INFORMATION_SCHEMA support
-- [x] Implement `parse.go` - SQL parser for GoogleSQL syntax (structure ready, needs full parser)
-- [x] Implement `convert.go` - Type conversions between BigQuery types and Go types
+- [ ] Implement `parse.go` - SQL parser for GoogleSQL syntax (PLACEHOLDER ONLY - returns error, needs GoogleSQL parser library)
+- [x] Implement `convert.go` - Type conversions for basic BigQuery types (ARRAY/STRUCT incomplete)
 - [x] Implement `reserved.go` - BigQuery/GoogleSQL reserved keywords
 - [x] Create `information_schema.go` - BigQuery INFORMATION_SCHEMA tables and views
 
@@ -38,11 +38,11 @@ Prep work:
   - [x] STRING, BYTES
   - [x] BOOL
   - [x] DATE, DATETIME, TIME, TIMESTAMP
-- [x] Implement complex type mappings:
-  - [x] ARRAY types (basic support, needs parser for full implementation)
-  - [x] STRUCT types (basic support, needs parser for full implementation)
+- [ ] Implement complex type mappings:
+  - [ ] ARRAY types (placeholder only - element type parsing not implemented)
+  - [ ] STRUCT types (placeholder only - field parsing not implemented)
   - [x] GEOGRAPHY, JSON types
-- [x] Create `internal/codegen/golang/bigquery_type.go` for Go type generation
+- [x] Create `internal/codegen/golang/bigquery_type.go` for Go type generation (basic types only)
 
 ## Phase 2: Integration & Configuration
 
