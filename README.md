@@ -20,6 +20,13 @@ Check out [an interactive example](https://play.sqlc.dev/) to see it in action, 
 - [Downloads](https://downloads.sqlc.dev/)
 - [Community](https://discord.gg/EcXzGe5SEs)
 
+## Supported databases
+
+- PostgreSQL
+- MySQL
+- SQLite
+- BigQuery (experimental - in development)
+
 ## Supported languages
 
 - [sqlc-gen-go](https://github.com/sqlc-dev/sqlc-gen-go)
