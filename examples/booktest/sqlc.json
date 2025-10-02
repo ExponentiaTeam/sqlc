@@ -58,7 +58,8 @@
       },
       "rules": [
         "sqlc/db-prepare"
-      ]
+      ],
+      "emit_prepared_queries": false
     }
   ]
 }

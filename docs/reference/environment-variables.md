@@ -1,5 +1,34 @@
 # Environment variables
 
+## BigQuery Environment Variables
+
+### BIGQUERY_PROJECT_ID
+
+The `BIGQUERY_PROJECT_ID` environment variable specifies the Google Cloud project ID to use for BigQuery operations. This is commonly used in configuration files and tests.
+
+```bash
+export BIGQUERY_PROJECT_ID="my-project-id"
+```
+
+In `sqlc.yaml`:
+```yaml
+version: "2"
+sql:
+  - engine: "bigquery"
+    database:
+      uri: "${BIGQUERY_PROJECT_ID}"
+```
+
+### GOOGLE_APPLICATION_CREDENTIALS
+
+The `GOOGLE_APPLICATION_CREDENTIALS` environment variable specifies the path to a Google Cloud service account key file (JSON format). This is the standard way to authenticate with BigQuery when using `sqlc vet` or other features that require database access.
+
+```bash
+export GOOGLE_APPLICATION_CREDENTIALS="/path/to/service-account-key.json"
+```
+
+See the [BigQuery authentication guide](../howto/bigquery.md#authentication) for more details.
+
 ## SQLCCACHE
 
 The `SQLCCACHE` environment variable dictates where `sqlc` will store cached
