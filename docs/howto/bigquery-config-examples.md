@@ -10,6 +10,13 @@ This document provides comprehensive examples of sqlc configuration files for Bi
 4. [Multi-Environment Setup](#multi-environment-setup)
 5. [With Database Analysis](#with-database-analysis)
 6. [Complete Example](#complete-example)
+7. [Authentication Methods](#authentication-methods)
+8. [Testing Configuration](#testing-configuration)
+9. [CI/CD Configuration](#ci-cd-configuration)
+10. [Monorepo Configuration](#monorepo-configuration)
+11. [Advanced Authentication Patterns](#advanced-authentication-patterns)
+12. [Usage Examples](#usage-examples)
+13. [Best Practices](#best-practices)
 
 ## Basic Configuration
 
@@ -342,6 +349,409 @@ sql:
       uri: "my-project-id"
 ```
 
+## Testing Configuration
+
+### Unit Testing Setup
+
+Configuration for testing without real BigQuery connections:
+
+```yaml
+version: "2"
+sql:
+  - schema: "schema.sql"
+    queries: "query.sql"
+    engine: "bigquery"
+    gen:
+      go:
+        package: "db"
+        out: "db"
+        emit_json_tags: true
+        emit_interface: true  # Enable for easier mocking in tests
+        emit_empty_slices: true
+```
+
+### Integration Testing
+
+Configuration for integration tests with BigQuery emulator or test project:
+
+```yaml
+version: "2"
+sql:
+  - name: "test"
+    schema: "testdata/schema.sql"
+    queries: "testdata/query.sql"
+    engine: "bigquery"
+    database:
+      uri: "${BIGQUERY_TEST_PROJECT_ID}"
+    analyzer:
+      database: true  # Validate against test database
+    gen:
+      go:
+        package: "dbtest"
+        out: "internal/db/test"
+        emit_json_tags: true
+        emit_interface: true
+```
+
+Test setup:
+```bash
+export BIGQUERY_TEST_PROJECT_ID="test-project"
+export GOOGLE_APPLICATION_CREDENTIALS="./test-credentials.json"
+sqlc generate
+```
+
+## CI/CD Configuration
+
+### GitHub Actions
+
+Configuration for GitHub Actions workflow:
+
+**sqlc.yaml:**
+```yaml
+version: "2"
+sql:
+  - schema: "schema.sql"
+    queries: "query.sql"
+    engine: "bigquery"
+    database:
+      uri: "${BIGQUERY_PROJECT_ID}"
+    analyzer:
+      database: true  # Enable validation in CI
+    rules:
+      - sqlc/db-prepare
+    strict_function_checks: true
+    gen:
+      go:
+        package: "db"
+        out: "db"
+        emit_json_tags: true
+```
+
+**.github/workflows/sqlc.yml:**
+```yaml
+name: Generate and Validate sqlc
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  sqlc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Setup Google Cloud Auth
+        uses: google-github-actions/auth@v1
+        with:
+          credentials_json: ${{ secrets.GCP_CREDENTIALS }}
+
+      - name: Install sqlc
+        run: |
+          curl -L https://downloads.sqlc.dev/sqlc_1.x.x_linux_amd64.tar.gz | tar xz
+          sudo mv sqlc /usr/local/bin/
+
+      - name: Generate sqlc code
+        env:
+          BIGQUERY_PROJECT_ID: ${{ secrets.BIGQUERY_PROJECT_ID }}
+        run: sqlc generate
+
+      - name: Verify no uncommitted changes
+        run: |
+          git diff --exit-code db/
+
+      - name: Build generated code
+        run: go build ./...
+
+      - name: Run tests
+        run: go test ./...
+```
+
+### GitLab CI
+
+Configuration for GitLab CI/CD:
+
+**sqlc.yaml:**
+```yaml
+version: "2"
+sql:
+  - schema: "schema.sql"
+    queries: "query.sql"
+    engine: "bigquery"
+    database:
+      uri: "${BIGQUERY_PROJECT_ID}"
+    analyzer:
+      database: true
+    rules:
+      - sqlc/db-prepare
+    gen:
+      go:
+        package: "db"
+        out: "db"
+```
+
+**.gitlab-ci.yml:**
+```yaml
+image: golang:1.21
+
+stages:
+  - generate
+  - test
+
+variables:
+  BIGQUERY_PROJECT_ID: $BIGQUERY_PROJECT_ID
+
+before_script:
+  - curl -L https://downloads.sqlc.dev/sqlc_1.x.x_linux_amd64.tar.gz | tar xz
+  - mv sqlc /usr/local/bin/
+  - echo $GCP_CREDENTIALS > /tmp/credentials.json
+  - export GOOGLE_APPLICATION_CREDENTIALS=/tmp/credentials.json
+
+sqlc-generate:
+  stage: generate
+  script:
+    - sqlc generate
+    - go build ./...
+  artifacts:
+    paths:
+      - db/
+    expire_in: 1 hour
+
+test:
+  stage: test
+  dependencies:
+    - sqlc-generate
+  script:
+    - go test -v ./...
+```
+
+### Docker Build
+
+Configuration for containerized builds:
+
+**sqlc.yaml:**
+```yaml
+version: "2"
+sql:
+  - schema: "/app/schema.sql"
+    queries: "/app/query.sql"
+    engine: "bigquery"
+    database:
+      uri: "${BIGQUERY_PROJECT_ID}"
+    gen:
+      go:
+        package: "db"
+        out: "/app/db"
+        emit_json_tags: true
+```
+
+**Dockerfile:**
+```dockerfile
+FROM golang:1.21 AS builder
+
+# Install sqlc
+RUN curl -L https://downloads.sqlc.dev/sqlc_1.x.x_linux_amd64.tar.gz | tar xz && \
+    mv sqlc /usr/local/bin/
+
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+
+# Generate sqlc code
+ARG BIGQUERY_PROJECT_ID
+ENV BIGQUERY_PROJECT_ID=${BIGQUERY_PROJECT_ID}
+RUN sqlc generate
+
+# Build application
+RUN CGO_ENABLED=0 GOOS=linux go build -o main .
+
+# Runtime image
+FROM gcr.io/distroless/base-debian11
+COPY --from=builder /app/main /
+CMD ["/main"]
+```
+
+**Build command:**
+```bash
+docker build --build-arg BIGQUERY_PROJECT_ID=my-project -t myapp .
+```
+
+## Monorepo Configuration
+
+### Multiple Services
+
+Configuration for monorepo with multiple services:
+
+```yaml
+version: "2"
+sql:
+  # User Service
+  - name: "users"
+    schema: "services/users/schema/*.sql"
+    queries: "services/users/queries/*.sql"
+    engine: "bigquery"
+    database:
+      uri: "bigquery://${BIGQUERY_PROJECT_ID}/users_dataset"
+    gen:
+      go:
+        package: "usersdb"
+        out: "services/users/internal/db"
+        emit_json_tags: true
+        json_tags_case_style: "camel"
+
+  # Orders Service
+  - name: "orders"
+    schema: "services/orders/schema/*.sql"
+    queries: "services/orders/queries/*.sql"
+    engine: "bigquery"
+    database:
+      uri: "bigquery://${BIGQUERY_PROJECT_ID}/orders_dataset"
+    gen:
+      go:
+        package: "ordersdb"
+        out: "services/orders/internal/db"
+        emit_json_tags: true
+        json_tags_case_style: "camel"
+
+  # Analytics Service
+  - name: "analytics"
+    schema: "services/analytics/schema/*.sql"
+    queries: "services/analytics/queries/*.sql"
+    engine: "bigquery"
+    database:
+      uri: "bigquery://${BIGQUERY_PROJECT_ID}/analytics_dataset"
+    gen:
+      go:
+        package: "analyticsdb"
+        out: "services/analytics/internal/db"
+        emit_json_tags: true
+        json_tags_case_style: "camel"
+```
+
+### Shared Types
+
+Configuration with shared types across services:
+
+```yaml
+version: "2"
+sql:
+  # Shared types
+  - name: "shared"
+    schema: "shared/schema/*.sql"
+    queries: "shared/queries/*.sql"
+    engine: "bigquery"
+    gen:
+      go:
+        package: "shared"
+        out: "pkg/db/shared"
+        emit_json_tags: true
+
+  # Service using shared types
+  - name: "service1"
+    schema:
+      - "shared/schema/*.sql"
+      - "services/service1/schema/*.sql"
+    queries: "services/service1/queries/*.sql"
+    engine: "bigquery"
+    gen:
+      go:
+        package: "service1db"
+        out: "services/service1/internal/db"
+        emit_json_tags: true
+```
+
+## Advanced Authentication Patterns
+
+### Multiple Service Accounts
+
+Use different service accounts for different environments:
+
+```yaml
+version: "2"
+sql:
+  - name: "production"
+    schema: "schema.sql"
+    queries: "query.sql"
+    engine: "bigquery"
+    database:
+      uri: "${BIGQUERY_PROJECT_ID}"
+    gen:
+      go:
+        package: "db"
+        out: "db"
+```
+
+**Environment setup:**
+```bash
+# Development
+export GOOGLE_APPLICATION_CREDENTIALS="./credentials/dev-sa.json"
+export BIGQUERY_PROJECT_ID="dev-project"
+
+# Production
+export GOOGLE_APPLICATION_CREDENTIALS="./credentials/prod-sa.json"
+export BIGQUERY_PROJECT_ID="prod-project"
+```
+
+### Credential Rotation
+
+Configuration supporting credential rotation:
+
+```bash
+#!/bin/bash
+# rotate-credentials.sh
+
+# Fetch new credentials from secret manager
+gcloud secrets versions access latest --secret="sqlc-bigquery-sa" > /tmp/new-credentials.json
+
+# Update environment
+export GOOGLE_APPLICATION_CREDENTIALS="/tmp/new-credentials.json"
+export BIGQUERY_PROJECT_ID="my-project"
+
+# Generate code
+sqlc generate
+
+# Clean up
+rm /tmp/new-credentials.json
+```
+
+### Cross-Project Access
+
+Configuration for accessing multiple BigQuery projects:
+
+```yaml
+version: "2"
+sql:
+  # Primary project
+  - name: "primary"
+    schema: "schema/primary/*.sql"
+    queries: "queries/primary/*.sql"
+    engine: "bigquery"
+    database:
+      uri: "bigquery://primary-project-id/primary_dataset"
+    gen:
+      go:
+        package: "primarydb"
+        out: "db/primary"
+
+  # Analytics project
+  - name: "analytics"
+    schema: "schema/analytics/*.sql"
+    queries: "queries/analytics/*.sql"
+    engine: "bigquery"
+    database:
+      uri: "bigquery://analytics-project-id/analytics_dataset"
+    gen:
+      go:
+        package: "analyticsdb"
+        out: "db/analytics"
+```
+
+Service account needs permissions in both projects.
+
 ## Usage Examples
 
 ### Generate Code
@@ -366,6 +776,16 @@ sqlc compile
 
 ```bash
 sqlc verify
+```
+
+### Generate for Specific Configuration
+
+```bash
+# Using custom config file
+sqlc -f sqlc.prod.yaml generate
+
+# Using environment selection
+ENV=production sqlc generate
 ```
 
 ## Best Practices
