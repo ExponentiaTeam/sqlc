@@ -88,7 +88,7 @@ Prep work:
 ### Example Projects (Priority: P2)
 
 - [x] Create `examples/authors/bigquery/` (simple example)
-- [ ] Create `examples/booktest/bigquery/` (medium complexity)
+- [x] Create `examples/booktest/bigquery/` (medium complexity with ARRAY types, JOINs, UNNEST)
 - [ ] Create `examples/ondeck/bigquery/` (complex example)
 - [ ] Create `examples/batch/bigquery/` (batch operations)
 - [ ] Add BigQuery-specific example showcasing ARRAY/STRUCT types
