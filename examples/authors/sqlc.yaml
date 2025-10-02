@@ -43,6 +43,18 @@ sql:
     go:
       package: authors
       out: sqlite
+- name: bigquery
+  schema: bigquery/schema.sql
+  queries: bigquery/query.sql
+  engine: bigquery
+  database:
+    uri: "${BIGQUERY_PROJECT_ID}"
+  rules:
+  - sqlc/db-prepare
+  gen:
+    go:
+      package: authors
+      out: bigquery
 rules:
 - name: postgresql-query-too-costly
   message: "Too costly"
