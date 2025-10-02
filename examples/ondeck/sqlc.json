@@ -55,6 +55,22 @@
       "emit_json_tags": true,
       "emit_prepared_queries": true,
       "emit_interface": true
+    },
+    {
+      "path": "bigquery",
+      "name": "ondeck",
+      "schema": "bigquery/schema",
+      "queries": "bigquery/query",
+      "engine": "bigquery",
+      "database": {
+        "uri": "${BIGQUERY_PROJECT_ID}"
+      },
+      "rules": [
+        "sqlc/db-prepare"
+      ],
+      "emit_json_tags": true,
+      "emit_prepared_queries": true,
+      "emit_interface": true
     }
   ]
 }
