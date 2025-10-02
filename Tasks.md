@@ -135,10 +135,10 @@ Prep work:
 
 ### Code Quality (Priority: P1)
 
-- [ ] Run `gofmt` on all new code
-- [ ] Run `go vet` and fix any issues
-- [ ] Ensure all tests pass with `go test ./...`
-- [ ] Add code coverage checks for BigQuery engine
+- [x] Run `gofmt` on all new code (formatted catalog_test.go, parse.go, reserved_test.go)
+- [x] Run `go vet` and fix any issues (no Go code issues found; C++ warnings from go-zetasql are expected)
+- [ ] Ensure all tests pass with `go test ./...` (Known: First go-zetasql build takes 3+ min due to C++ compilation)
+- [ ] Add code coverage checks for BigQuery engine (blocked by test compilation time)
 
 ### Performance Testing (Priority: P3)
 
