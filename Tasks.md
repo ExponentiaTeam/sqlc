@@ -89,13 +89,14 @@ Prep work:
 
 - [x] Create `examples/authors/bigquery/` (simple example)
 - [x] Create `examples/booktest/bigquery/` (medium complexity with ARRAY types, JOINs, UNNEST)
-- [ ] Create `examples/ondeck/bigquery/` (complex example)
-- [ ] Create `examples/batch/bigquery/` (batch operations)
-- [ ] Add BigQuery-specific example showcasing ARRAY/STRUCT types
+- [x] Create `examples/ondeck/bigquery/` (complex example with multi-table schema, migrations, ARRAY types)
+- [x] Create `examples/batch/bigquery/` (batch operations with :batchexec, :batchmany, :execresult)
+- [x] Add BigQuery-specific example showcasing ARRAY/STRUCT types (see booktest example)
 
 ### Documentation (Priority: P2)
 
-- [ ] Update README.md to mention BigQuery support
+- [x] Update README.md to mention BigQuery support (BigQuery listed as experimental)
+- [x] Add BigQuery engine to docs/reference/config.md
 - [ ] Create BigQuery-specific documentation
 - [ ] Document GoogleSQL syntax support and limitations
 - [ ] Create migration guide from PostgreSQL to BigQuery
