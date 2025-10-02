@@ -46,6 +46,19 @@
       "rules": [
         "sqlc/db-prepare"
       ]
+    },
+    {
+      "name": "booktest",
+      "path": "bigquery",
+      "schema": "bigquery/schema.sql",
+      "queries": "bigquery/query.sql",
+      "engine": "bigquery",
+      "database": {
+        "uri": "${BIGQUERY_PROJECT_ID}"
+      },
+      "rules": [
+        "sqlc/db-prepare"
+      ]
     }
   ]
 }
