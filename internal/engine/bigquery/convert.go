@@ -3,6 +3,7 @@ package bigquery
 import (
 	"fmt"
 
+	zetasqlast "github.com/goccy/go-zetasql/ast"
 	"github.com/sqlc-dev/sqlc/internal/sql/ast"
 )
 
@@ -105,8 +106,408 @@ func GetBaseType(fullTypeName string) string {
 	return fullTypeName
 }
 
+// Node conversion functions for ZetaSQL AST to sqlc AST
+
+// convertNode is the main dispatcher for converting any ZetaSQL node to sqlc node
+func convertNode(node zetasqlast.Node) ast.Node {
+	if node == nil {
+		return nil
+	}
+
+	switch n := node.(type) {
+	case *zetasqlast.SelectNode:
+		return convertSelectNode(n)
+	case *zetasqlast.SelectListNode:
+		return convertSelectList(n)
+	case *zetasqlast.SelectColumnNode:
+		return convertSelectColumn(n)
+	case *zetasqlast.FromClauseNode:
+		return convertFromClause(n)
+	case *zetasqlast.WhereClauseNode:
+		return convertWhereClause(n)
+	case *zetasqlast.TablePathExpressionNode:
+		return convertTablePathExpression(n)
+	case *zetasqlast.PathExpressionNode:
+		return convertPathExpression(n)
+	case *zetasqlast.IdentifierNode:
+		return convertIdentifier(n)
+	case zetasqlast.ExpressionNode:
+		return convertExpression(n)
+	default:
+		// For unsupported node types, return a TODO node
+		return &ast.TODO{}
+	}
+}
+
+// convertSelectNode converts a ZetaSQL SelectNode to sqlc SelectStmt
+func convertSelectNode(node *zetasqlast.SelectNode) *ast.SelectStmt {
+	if node == nil {
+		return nil
+	}
+
+	stmt := &ast.SelectStmt{
+		TargetList: &ast.List{},
+		FromClause: &ast.List{},
+	}
+
+	// Convert SELECT list (columns)
+	if selectList := node.SelectList(); selectList != nil {
+		stmt.TargetList = convertSelectList(selectList)
+	}
+
+	// Convert FROM clause
+	if fromClause := node.FromClause(); fromClause != nil {
+		stmt.FromClause = convertFromClause(fromClause)
+	}
+
+	// Convert WHERE clause
+	if whereClause := node.WhereClause(); whereClause != nil {
+		stmt.WhereClause = convertWhereClause(whereClause)
+	}
+
+	// Convert GROUP BY
+	if groupBy := node.GroupBy(); groupBy != nil {
+		stmt.GroupClause = convertGroupBy(groupBy)
+	}
+
+	// Convert HAVING
+	if having := node.Having(); having != nil {
+		stmt.HavingClause = convertHaving(having)
+	}
+
+	// Convert DISTINCT
+	if node.Distinct() {
+		stmt.DistinctClause = &ast.List{Items: []ast.Node{&ast.TODO{}}}
+	}
+
+	return stmt
+}
+
+// convertSelectList converts SELECT column list
+func convertSelectList(node *zetasqlast.SelectListNode) *ast.List {
+	if node == nil {
+		return &ast.List{}
+	}
+
+	list := &ast.List{}
+	for i := 0; i < node.ColumnsLength(); i++ {
+		col := node.Column(i)
+		if col != nil {
+			list.Items = append(list.Items, convertSelectColumn(col))
+		}
+	}
+	return list
+}
+
+// convertSelectColumn converts a SELECT column
+func convertSelectColumn(node *zetasqlast.SelectColumnNode) ast.Node {
+	if node == nil {
+		return &ast.TODO{}
+	}
+
+	target := &ast.ResTarget{}
+
+	// Convert the expression
+	if expr := node.Expression(); expr != nil {
+		target.Val = convertExpression(expr)
+	}
+
+	// Convert the alias if present
+	if alias := node.Alias(); alias != nil {
+		if identifier := alias.Identifier(); identifier != nil {
+			name := identifier.IdString()
+			target.Name = &name
+		}
+	}
+
+	return target
+}
+
+// convertFromClause converts FROM clause
+func convertFromClause(node *zetasqlast.FromClauseNode) *ast.List {
+	if node == nil {
+		return &ast.List{}
+	}
+
+	list := &ast.List{}
+	if tableExpr := node.TableExpression(); tableExpr != nil {
+		list.Items = append(list.Items, convertNode(tableExpr))
+	}
+	return list
+}
+
+// convertWhereClause converts WHERE clause
+func convertWhereClause(node *zetasqlast.WhereClauseNode) ast.Node {
+	if node == nil {
+		return nil
+	}
+
+	if expr := node.Expression(); expr != nil {
+		return convertExpression(expr)
+	}
+	return nil
+}
+
+// convertGroupBy converts GROUP BY clause
+func convertGroupBy(node *zetasqlast.GroupByNode) *ast.List {
+	if node == nil {
+		return nil
+	}
+
+	list := &ast.List{}
+	for i := 0; i < node.GroupingItemsLength(); i++ {
+		item := node.GroupingItem(i)
+		if item != nil {
+			list.Items = append(list.Items, convertNode(item))
+		}
+	}
+	return list
+}
+
+// convertHaving converts HAVING clause
+func convertHaving(node *zetasqlast.HavingNode) ast.Node {
+	if node == nil {
+		return nil
+	}
+
+	if expr := node.Expression(); expr != nil {
+		return convertExpression(expr)
+	}
+	return nil
+}
+
+// convertTablePathExpression converts table path (e.g., project.dataset.table)
+func convertTablePathExpression(node *zetasqlast.TablePathExpressionNode) ast.Node {
+	if node == nil {
+		return &ast.TODO{}
+	}
+
+	if pathExpr := node.PathExpr(); pathExpr != nil {
+		return convertPathExpression(pathExpr)
+	}
+
+	return &ast.TODO{}
+}
+
+// convertPathExpression converts a path expression to a table/column reference
+func convertPathExpression(node *zetasqlast.PathExpressionNode) ast.Node {
+	if node == nil {
+		return &ast.TODO{}
+	}
+
+	// Extract path parts
+	var parts []string
+	for i := 0; i < node.NamesLength(); i++ {
+		name := node.Name(i)
+		if name != nil {
+			parts = append(parts, name.IdString())
+		}
+	}
+
+	// Convert to RangeVar (table reference)
+	if len(parts) == 0 {
+		return &ast.TODO{}
+	}
+
+	rangeVar := &ast.RangeVar{
+		Relname: &parts[len(parts)-1],
+	}
+
+	// Handle schema.table or project.dataset.table
+	if len(parts) == 2 {
+		rangeVar.Schemaname = &parts[0]
+	} else if len(parts) == 3 {
+		rangeVar.Catalogname = &parts[0]
+		rangeVar.Schemaname = &parts[1]
+	}
+
+	return rangeVar
+}
+
+// convertIdentifier converts an identifier
+func convertIdentifier(node *zetasqlast.IdentifierNode) ast.Node {
+	if node == nil {
+		return &ast.TODO{}
+	}
+
+	str := node.IdString()
+	return &ast.String{Str: str}
+}
+
+// convertExpression converts any expression node
+func convertExpression(node zetasqlast.ExpressionNode) ast.Node {
+	if node == nil {
+		return nil
+	}
+
+	switch expr := node.(type) {
+	case *zetasqlast.PathExpressionNode:
+		return convertColumnRef(expr)
+	case *zetasqlast.IntLiteralNode:
+		return convertIntLiteral(expr)
+	case *zetasqlast.StringLiteralNode:
+		return convertStringLiteral(expr)
+	case *zetasqlast.BooleanLiteralNode:
+		return convertBooleanLiteral(expr)
+	case *zetasqlast.BinaryExpressionNode:
+		return convertBinaryExpression(expr)
+	case *zetasqlast.FunctionCallNode:
+		return convertFunctionCall(expr)
+	case *zetasqlast.StarNode:
+		return &ast.ColumnRef{Name: "*"}
+	default:
+		return &ast.TODO{}
+	}
+}
+
+// convertColumnRef converts a path expression to a column reference
+func convertColumnRef(node *zetasqlast.PathExpressionNode) ast.Node {
+	if node == nil {
+		return &ast.TODO{}
+	}
+
+	// Extract path parts
+	var parts []string
+	for i := 0; i < node.NamesLength(); i++ {
+		name := node.Name(i)
+		if name != nil {
+			parts = append(parts, name.IdString())
+		}
+	}
+
+	if len(parts) == 0 {
+		return &ast.TODO{}
+	}
+
+	// Simple column reference
+	if len(parts) == 1 {
+		return &ast.ColumnRef{Name: parts[0]}
+	}
+
+	// table.column reference
+	return &ast.ColumnRef{Name: parts[len(parts)-1]}
+}
+
+// convertIntLiteral converts integer literal
+func convertIntLiteral(node *zetasqlast.IntLiteralNode) ast.Node {
+	if node == nil {
+		return &ast.TODO{}
+	}
+
+	return &ast.A_Const{
+		Val: &ast.Integer{
+			Ival: 0, // TODO: Parse node.Image() to get actual value
+		},
+	}
+}
+
+// convertStringLiteral converts string literal
+func convertStringLiteral(node *zetasqlast.StringLiteralNode) ast.Node {
+	if node == nil {
+		return &ast.TODO{}
+	}
+
+	return &ast.A_Const{
+		Val: &ast.String{
+			Str: node.StringValue(),
+		},
+	}
+}
+
+// convertBooleanLiteral converts boolean literal
+func convertBooleanLiteral(node *zetasqlast.BooleanLiteralNode) ast.Node {
+	if node == nil {
+		return &ast.TODO{}
+	}
+
+	return &ast.A_Const{
+		Val: &ast.Boolean{
+			Bool: node.Value(),
+		},
+	}
+}
+
+// convertBinaryExpression converts binary expressions (e.g., a + b, a = b)
+func convertBinaryExpression(node *zetasqlast.BinaryExpressionNode) ast.Node {
+	if node == nil {
+		return &ast.TODO{}
+	}
+
+	expr := &ast.A_Expr{
+		Kind: ast.AEXPR_OP,
+	}
+
+	// Convert left operand
+	if lhs := node.Lhs(); lhs != nil {
+		expr.Lexpr = convertExpression(lhs)
+	}
+
+	// Convert right operand
+	if rhs := node.Rhs(); rhs != nil {
+		expr.Rexpr = convertExpression(rhs)
+	}
+
+	// Convert operator
+	op := node.Op()
+	expr.Name = &ast.List{
+		Items: []ast.Node{&ast.String{Str: opToString(op)}},
+	}
+
+	return expr
+}
+
+// convertFunctionCall converts function calls
+func convertFunctionCall(node *zetasqlast.FunctionCallNode) ast.Node {
+	if node == nil {
+		return &ast.TODO{}
+	}
+
+	funcCall := &ast.FuncCall{
+		Func:     &ast.FuncName{},
+		Args:     &ast.List{},
+		AggStar:  node.IsStar(),
+		AggOrder: &ast.List{},
+	}
+
+	// Convert function name
+	if funcNode := node.Function(); funcNode != nil {
+		if pathExpr, ok := funcNode.(*zetasqlast.PathExpressionNode); ok {
+			var parts []string
+			for i := 0; i < pathExpr.NamesLength(); i++ {
+				name := pathExpr.Name(i)
+				if name != nil {
+					parts = append(parts, name.IdString())
+				}
+			}
+			if len(parts) > 0 {
+				funcCall.Func.Name = parts[len(parts)-1]
+			}
+		}
+	}
+
+	// Convert arguments
+	for i := 0; i < node.ArgumentsLength(); i++ {
+		arg := node.Argument(i)
+		if arg != nil {
+			funcCall.Args.Items = append(funcCall.Args.Items, convertExpression(arg))
+		}
+	}
+
+	return funcCall
+}
+
+// opToString converts ZetaSQL binary operator to string
+func opToString(op zetasqlast.BinaryOp) string {
+	switch op {
+	case zetasqlast.NotSetOp:
+		return "="
+	default:
+		return fmt.Sprintf("op_%d", op)
+	}
+}
+
 // TODO: Add conversion functions for:
-// - Converting BigQuery parser nodes to AST nodes (once parser is implemented)
 // - Handling STRUCT field definitions
 // - Handling ARRAY element types
 // - Handling parameterized types (STRING(N), NUMERIC(P, S), etc.)
+// - INSERT/UPDATE/DELETE statement conversion
