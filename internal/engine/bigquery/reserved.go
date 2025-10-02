@@ -25,6 +25,7 @@ func (p *Parser) IsReservedKeyword(s string) bool {
 	case "CUBE":
 	case "CURRENT":
 	case "DEFAULT":
+	case "DELETE":
 	case "DEFINE":
 	case "DESC":
 	case "DISTINCT":
@@ -52,6 +53,7 @@ func (p *Parser) IsReservedKeyword(s string) bool {
 	case "IN":
 	case "INNER":
 	case "INTERSECT":
+	case "INSERT":
 	case "INTERVAL":
 	case "INTO":
 	case "IS":
@@ -69,6 +71,7 @@ func (p *Parser) IsReservedKeyword(s string) bool {
 	case "NULL":
 	case "NULLS":
 	case "OF":
+	case "OFFSET":
 	case "ON":
 	case "OR":
 	case "ORDER":
@@ -96,6 +99,7 @@ func (p *Parser) IsReservedKeyword(s string) bool {
 	case "UNBOUNDED":
 	case "UNION":
 	case "UNNEST":
+	case "UPDATE":
 	case "USING":
 	case "WHEN":
 	case "WHERE":
