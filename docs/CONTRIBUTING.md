@@ -53,6 +53,8 @@ go test ./internal/engine/postgresql/...
 go test -v ./...
 ```
 
+> **⚠️ BigQuery Engine Tests**: Running tests for `./internal/engine/bigquery/...` requires compiling [go-zetasql](https://github.com/goccy/go-zetasql), which includes C++ dependencies via cgo. The **first build can take 3+ minutes** to compile. Subsequent builds are cached and much faster. If tests timeout, increase the timeout with `-timeout` flag: `go test -timeout 10m ./internal/engine/bigquery/...`
+
 ## Adding a New Database Engine
 
 To add support for a new database engine, follow these steps:
