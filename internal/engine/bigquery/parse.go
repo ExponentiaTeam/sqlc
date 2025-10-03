@@ -69,6 +69,12 @@ func convertStatement(node zetasqlast.StatementNode) (ast.Node, error) {
 		return convertUpdateStatement(stmt)
 	case *zetasqlast.DeleteStatementNode:
 		return convertDeleteStatement(stmt)
+	case *zetasqlast.CreateTableStatementNode:
+		return convertCreateTableStatement(stmt)
+	case *zetasqlast.AlterTableStatementNode:
+		return convertAlterTableStatement(stmt)
+	case *zetasqlast.DropStatementNode:
+		return convertDropStatement(stmt)
 	default:
 		return nil, fmt.Errorf("unsupported statement type: %T", stmt)
 	}
@@ -271,4 +277,160 @@ func (p *Parser) CommentSyntax() source.CommentSyntax {
 		SlashStar: true, // /* comment */
 		Hash:      true, // # comment (GoogleSQL specific)
 	}
+}
+
+// convertCreateTableStatement converts CREATE TABLE DDL statement
+func convertCreateTableStatement(node *zetasqlast.CreateTableStatementNode) (ast.Node, error) {
+	if node == nil {
+		return nil, fmt.Errorf("nil CreateTableStatementNode")
+	}
+
+	stmt := &ast.CreateStmt{
+		Relation:    &ast.RangeVar{},
+		TableElts:   &ast.List{},
+		Constraints: &ast.List{},
+		Options:     &ast.List{},
+	}
+
+	// Parse table name (with project.dataset.table support)
+	if namePath := node.Name(); namePath != nil {
+		var parts []string
+		for _, name := range namePath.Names() {
+			if name != nil {
+				parts = append(parts, name.Name())
+			}
+		}
+		if len(parts) > 0 {
+			// Last part is table name
+			tableName := parts[len(parts)-1]
+			stmt.Relation.Relname = &tableName
+
+			// Second-to-last part is dataset/schema name
+			if len(parts) > 1 {
+				schemaName := parts[len(parts)-2]
+				stmt.Relation.Schemaname = &schemaName
+			}
+
+			// First part could be project (not used in AST, but parsed)
+			// BigQuery format: project.dataset.table
+		}
+	}
+
+	// Parse IF NOT EXISTS
+	if node.IsIfNotExists() {
+		stmt.IfNotExists = true
+	}
+
+	// Parse column definitions
+	if tableElementList := node.TableElementList(); tableElementList != nil {
+		for _, element := range tableElementList.Elements() {
+			if colDef, ok := element.(*zetasqlast.ColumnDefinitionNode); ok {
+				columnDef := &ast.ColumnDef{
+					Colname:     "",
+					TypeName:    &ast.TypeName{},
+					Constraints: &ast.List{},
+				}
+
+				// Get column name
+				if colName := colDef.Name(); colName != nil {
+					name := colName.Name()
+					columnDef.Colname = name
+				}
+
+				// Get column type
+				if colSchema := colDef.Schema(); colSchema != nil {
+					// TODO: Implement proper type conversion from ZetaSQL to sqlc types
+					// For now, use a placeholder
+					columnDef.TypeName.Name = "TEXT" // Placeholder
+				}
+
+				stmt.TableElts.Items = append(stmt.TableElts.Items, columnDef)
+			}
+		}
+	}
+
+	return stmt, nil
+}
+
+// convertAlterTableStatement converts ALTER TABLE DDL statement
+func convertAlterTableStatement(node *zetasqlast.AlterTableStatementNode) (ast.Node, error) {
+	if node == nil {
+		return nil, fmt.Errorf("nil AlterTableStatementNode")
+	}
+
+	// For now, return a minimal implementation
+	// ALTER TABLE statements are less critical for code generation
+	stmt := &ast.AlterTableStmt{
+		Relation: &ast.RangeVar{},
+		Cmds:     &ast.List{},
+	}
+
+	// Parse table name
+	if namePath := node.Path(); namePath != nil {
+		var parts []string
+		for _, name := range namePath.Names() {
+			if name != nil {
+				parts = append(parts, name.Name())
+			}
+		}
+		if len(parts) > 0 {
+			tableName := parts[len(parts)-1]
+			stmt.Relation.Relname = &tableName
+
+			if len(parts) > 1 {
+				schemaName := parts[len(parts)-2]
+				stmt.Relation.Schemaname = &schemaName
+			}
+		}
+	}
+
+	// TODO: Parse ALTER actions (ADD COLUMN, DROP COLUMN, etc.)
+	// For now, minimal implementation to allow parsing
+
+	return stmt, nil
+}
+
+// convertDropStatement converts DROP statement (TABLE, VIEW, etc.)
+func convertDropStatement(node *zetasqlast.DropStatementNode) (ast.Node, error) {
+	if node == nil {
+		return nil, fmt.Errorf("nil DropStatementNode")
+	}
+
+	// Check what type of object is being dropped
+	if node.IsIfExists() {
+		// Handle IF EXISTS
+	}
+
+	// For now, return a minimal DROP TABLE statement
+	stmt := &ast.DropTableStmt{
+		Tables:   []*ast.TableName{},
+		IfExists: node.IsIfExists(),
+	}
+
+	// Parse table name
+	if namePath := node.Name(); namePath != nil {
+		var parts []string
+		for _, name := range namePath.Names() {
+			if name != nil {
+				parts = append(parts, name.Name())
+			}
+		}
+		if len(parts) > 0 {
+			tableName := &ast.TableName{
+				Name: parts[len(parts)-1],
+			}
+
+			if len(parts) > 1 {
+				tableName.Schema = parts[len(parts)-2]
+			}
+
+			if len(parts) > 2 {
+				tableName.Catalog = parts[0]
+			}
+
+			stmt.Tables = append(stmt.Tables, tableName)
+		}
+	}
+
+	return stmt, nil
 }
