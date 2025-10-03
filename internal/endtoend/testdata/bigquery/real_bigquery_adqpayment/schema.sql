@@ -1,0 +1,41 @@
+-- Schema for 1ADQPayment table from real BigQuery database
+-- Project: gifted-airway-459807-s9
+-- Dataset: stg_LORWEB
+
+CREATE TABLE `gifted-airway-459807-s9`.stg_LORWEB.`1ADQPayment` (
+	id STRING(65535),
+	ADQPSPName STRING(65535),
+	ADQADQName STRING(65535),
+	ADQMerchanID STRING(65535),
+	ADQMerchanCount STRING(65535),
+	ADQStore STRING(65535),
+	ADQPos STRING(65535),
+	ADQOpDate TIMESTAMP,
+	ADQTPaymentType STRING(65535),
+	ADQMPaymentType STRING(65535),
+	ADQMPaymentSupType STRING(65535),
+	ADQMerchantrefnumb STRING(65535),
+	ADQMerchantrefnumbEXT STRING(65535),
+	ADQIDPsp STRING(65535),
+	ADQIDPsp2 STRING(65535),
+	ADQIDADq STRING(65535),
+	ADQIDADq2 STRING(65535),
+	ADQGAmount FLOAT64,
+	ADQGCurrency STRING(65535),
+	`ADQGExchange Rate` FLOAT64,
+	ADQNAmount FLOAT64,
+	ADQNCurrency STRING(65535),
+	ADQDcc FLOAT64,
+	ADQCommision FLOAT64,
+	ADQFeeOp FLOAT64,
+	ADQSchemeFees FLOAT64,
+	ADQInterchange FLOAT64,
+	ADQBach INT64,
+	`ADQBooking Date` TIMESTAMP,
+	ADQCombi STRING(65535),
+	record_hash STRING(65535),
+	created_at TIMESTAMP,
+	updated_at TIMESTAMP,
+	deleted_at TIMESTAMP,
+	ADQTenderReference STRING(65535)
+);
