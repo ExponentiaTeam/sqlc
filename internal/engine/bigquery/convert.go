@@ -405,7 +405,7 @@ func convertStringLiteral(node *zetasqlast.StringLiteralNode) ast.Node {
 
 	return &ast.A_Const{
 		Val: &ast.String{
-			Str: node.StringValue(),
+			Str: node.Value(),
 		},
 	}
 }
@@ -418,7 +418,7 @@ func convertBooleanLiteral(node *zetasqlast.BooleanLiteralNode) ast.Node {
 
 	return &ast.A_Const{
 		Val: &ast.Boolean{
-			Bool: node.Value(),
+			Boolval: node.Value(),
 		},
 	}
 }
@@ -430,7 +430,7 @@ func convertBinaryExpression(node *zetasqlast.BinaryExpressionNode) ast.Node {
 	}
 
 	expr := &ast.A_Expr{
-		Kind: ast.AEXPR_OP,
+		Kind: 0, // Default operator expression
 	}
 
 	// Convert left operand
@@ -461,32 +461,33 @@ func convertFunctionCall(node *zetasqlast.FunctionCallNode) ast.Node {
 	funcCall := &ast.FuncCall{
 		Func:     &ast.FuncName{},
 		Args:     &ast.List{},
-		AggStar:  node.IsStar(),
+		AggStar:  false, // Will be set based on arguments
 		AggOrder: &ast.List{},
 	}
 
 	// Convert function name
 	if funcNode := node.Function(); funcNode != nil {
-		if pathExpr, ok := funcNode.(*zetasqlast.PathExpressionNode); ok {
-			var parts []string
-			for i := 0; i < pathExpr.NamesLength(); i++ {
-				name := pathExpr.Name(i)
-				if name != nil {
-					parts = append(parts, name.IdString())
-				}
+		var parts []string
+		for _, name := range funcNode.Names() {
+			if name != nil {
+				parts = append(parts, name.Name())
 			}
-			if len(parts) > 0 {
-				funcCall.Func.Name = parts[len(parts)-1]
-			}
+		}
+		if len(parts) > 0 {
+			funcCall.Func.Name = parts[len(parts)-1]
 		}
 	}
 
 	// Convert arguments
-	for i := 0; i < node.ArgumentsLength(); i++ {
-		arg := node.Argument(i)
+	for _, arg := range node.Arguments() {
 		if arg != nil {
 			funcCall.Args.Items = append(funcCall.Args.Items, convertExpression(arg))
 		}
+	}
+
+	// Set AggStar for COUNT(*) style calls (no arguments)
+	if len(node.Arguments()) == 0 {
+		funcCall.AggStar = true
 	}
 
 	return funcCall

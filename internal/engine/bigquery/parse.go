@@ -124,10 +124,10 @@ func convertInsertStatement(node *zetasqlast.InsertStatementNode) (ast.Node, err
 
 	// Convert column list
 	if columnList := node.ColumnList(); columnList != nil {
-		for i := 0; i < columnList.IdentifiersLength(); i++ {
-			if identifier := columnList.Identifier(i); identifier != nil {
+		for _, identifier := range columnList.Identifiers() {
+			if identifier != nil {
 				stmt.Cols.Items = append(stmt.Cols.Items, &ast.ResTarget{
-					Name: stringPtr(identifier.IdString()),
+					Name: stringPtr(identifier.Name()),
 				})
 			}
 		}
@@ -170,8 +170,8 @@ func convertUpdateStatement(node *zetasqlast.UpdateStatementNode) (ast.Node, err
 
 	// Convert UPDATE SET items
 	if updateItems := node.UpdateItemList(); updateItems != nil {
-		for i := 0; i < updateItems.UpdateItemsLength(); i++ {
-			if updateItem := updateItems.UpdateItem(i); updateItem != nil {
+		for _, updateItem := range updateItems.UpdateItems() {
+			if updateItem != nil {
 				target := &ast.ResTarget{}
 
 				// Get target column
@@ -179,9 +179,10 @@ func convertUpdateStatement(node *zetasqlast.UpdateStatementNode) (ast.Node, err
 					if path := setVal.Path(); path != nil {
 						if pathExpr, ok := path.(*zetasqlast.PathExpressionNode); ok {
 							// Get column name from path
-							if pathExpr.NamesLength() > 0 {
-								name := pathExpr.Name(pathExpr.NamesLength() - 1)
-								target.Name = stringPtr(name.IdString())
+							names := pathExpr.Names()
+							if len(names) > 0 {
+								name := names[len(names)-1]
+								target.Name = stringPtr(name.Name())
 							}
 						}
 					}
