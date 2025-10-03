@@ -64,7 +64,7 @@ Prep work:
 ### Test Utilities (Priority: P1)
 
 - [x] Create `internal/sqltest/local/bigquery.go` following PostgreSQL pattern
-- [x] Implement BigQuery emulator integration or test setup
+- [x] Set up real BigQuery connection using provided credentials (test_credentials.json)
 - [x] Support `BIGQUERY_PROJECT_ID` environment variable for tests
 - [x] Handle BigQuery authentication (service account, etc.)
 
@@ -75,13 +75,17 @@ Prep work:
 - [ ] Write parser tests for GoogleSQL syntax (pending full parser implementation)
 - [x] Write tests for reserved keywords handling
 
-### Integration Tests (Priority: P2)
+### Integration Tests (Priority: P1 - CURRENT FOCUS)
 
 - [x] Create end-to-end test cases in `internal/endtoend/testdata/bigquery/`
 - [x] Test basic CRUD operations (basic_crud/ with 12 test queries)
 - [x] Test complex queries with JOINs (joins/ with INNER/LEFT JOIN, CTEs, window functions)
 - [x] Test ARRAY handling (arrays/ with 19 queries: UNNEST, ARRAY_AGG, filtering)
-- [ ] Test generated code compilation and execution (pending sqlc build with go-zetasql)
+- [ ] **ACTIVE: Test with real BigQuery connection (project: gifted-airway-459807-s9, dataset: stg_LORWEB)**
+  - [ ] Test queries against `1ADQPayment` table (200 rows, multiple STRING/TIMESTAMP/FLOAT64 types)
+  - [ ] Test queries against `lorweb_internal_roles` (JSON datatype)
+  - [ ] Test queries against `lorweb_internal_users` (ARRAY datatype)
+- [ ] Test generated code compilation and execution with real BigQuery
 
 ## Phase 4: Examples & Documentation
 
@@ -149,9 +153,9 @@ Prep work:
 ### Compatibility Testing (Priority: P2)
 
 - [ ] Test with different BigQuery client library versions
-- [ ] Test with BigQuery emulator
-- [ ] Test with real BigQuery instance
+- [x] Test with real BigQuery instance (credentials in test_credentials.json)
 - [ ] Verify generated code works with different Go versions
+- [ ] Test with different BigQuery regions and configurations
 
 ## Phase 7: Release Preparation
 

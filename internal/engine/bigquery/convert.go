@@ -190,8 +190,7 @@ func convertSelectList(node *zetasqlast.SelectListNode) *ast.List {
 	}
 
 	list := &ast.List{}
-	for i := 0; i < node.ColumnsLength(); i++ {
-		col := node.Column(i)
+	for _, col := range node.Columns() {
 		if col != nil {
 			list.Items = append(list.Items, convertSelectColumn(col))
 		}
@@ -215,7 +214,7 @@ func convertSelectColumn(node *zetasqlast.SelectColumnNode) ast.Node {
 	// Convert the alias if present
 	if alias := node.Alias(); alias != nil {
 		if identifier := alias.Identifier(); identifier != nil {
-			name := identifier.IdString()
+			name := identifier.Name()
 			target.Name = &name
 		}
 	}
@@ -255,8 +254,7 @@ func convertGroupBy(node *zetasqlast.GroupByNode) *ast.List {
 	}
 
 	list := &ast.List{}
-	for i := 0; i < node.GroupingItemsLength(); i++ {
-		item := node.GroupingItem(i)
+	for _, item := range node.GroupingItems() {
 		if item != nil {
 			list.Items = append(list.Items, convertNode(item))
 		}
@@ -297,10 +295,9 @@ func convertPathExpression(node *zetasqlast.PathExpressionNode) ast.Node {
 
 	// Extract path parts
 	var parts []string
-	for i := 0; i < node.NamesLength(); i++ {
-		name := node.Name(i)
+	for _, name := range node.Names() {
 		if name != nil {
-			parts = append(parts, name.IdString())
+			parts = append(parts, name.Name())
 		}
 	}
 
@@ -330,7 +327,7 @@ func convertIdentifier(node *zetasqlast.IdentifierNode) ast.Node {
 		return &ast.TODO{}
 	}
 
-	str := node.IdString()
+	str := node.Name()
 	return &ast.String{Str: str}
 }
 
@@ -368,10 +365,9 @@ func convertColumnRef(node *zetasqlast.PathExpressionNode) ast.Node {
 
 	// Extract path parts
 	var parts []string
-	for i := 0; i < node.NamesLength(); i++ {
-		name := node.Name(i)
+	for _, name := range node.Names() {
 		if name != nil {
-			parts = append(parts, name.IdString())
+			parts = append(parts, name.Name())
 		}
 	}
 

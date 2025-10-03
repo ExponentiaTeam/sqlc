@@ -1,3 +1,13 @@
 {
-    "files.insertFinalNewline": true
+    "files.insertFinalNewline": true,
+    "go.goroot": "/Users/alfonso/.local/share/mise/installs/go/1.23.4",
+    "debug.javascript.defaultRuntimeExecutable": {
+        "pwa-node": "/Users/alfonso/.local/share/mise/shims/node"
+    },
+    "python.defaultInterpreterPath": "/Users/alfonso/.local/share/mise/installs/python/3.13.5/bin/python",
+    "go.alternateTools": {
+        "go": "/Users/alfonso/.local/share/mise/shims/go",
+        "dlv": "/Users/alfonso/.local/share/mise/shims/dlv",
+        "gopls": "/Users/alfonso/.local/share/mise/shims/gopls"
+    }
 }
