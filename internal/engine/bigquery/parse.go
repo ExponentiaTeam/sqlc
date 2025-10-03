@@ -29,28 +29,44 @@ func (p *Parser) Parse(r io.Reader) ([]ast.Statement, error) {
 
 	sqlQuery := string(contents)
 
-	// Parse using ZetaSQL
-	zetaNode, err := zetasql.ParseStatement(sqlQuery, nil)
-	if err != nil {
-		return nil, normalizeError(err)
-	}
+	// Use ParseResumeLocation to parse multiple statements
+	loc := zetasql.NewParseResumeLocation(sqlQuery)
+	var statements []ast.Statement
 
-	// Convert ZetaSQL AST to sqlc AST
-	sqlcNode, err := convertStatement(zetaNode)
-	if err != nil {
-		return nil, err
-	}
+	for {
+		zetaNode, atEndOfInput, err := zetasql.ParseNextStatement(loc, nil)
+		if err != nil {
+			return nil, normalizeError(err)
+		}
 
-	// Wrap in RawStmt
-	return []ast.Statement{
-		{
+		if atEndOfInput {
+			break
+		}
+
+		if zetaNode == nil {
+			continue
+		}
+
+		// Convert ZetaSQL AST to sqlc AST
+		sqlcNode, err := convertStatement(zetaNode)
+		if err != nil {
+			if errors.Is(err, errSkip) {
+				continue
+			}
+			return nil, err
+		}
+
+		// Wrap in RawStmt
+		statements = append(statements, ast.Statement{
 			Raw: &ast.RawStmt{
 				Stmt:         sqlcNode,
 				StmtLocation: 0,
 				StmtLen:      len(sqlQuery),
 			},
-		},
-	}, nil
+		})
+	}
+
+	return statements, nil
 }
 
 // convertStatement converts a ZetaSQL AST statement node to sqlc AST
