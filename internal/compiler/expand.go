@@ -132,7 +132,15 @@ func (c *Compiler) expandStmt(qc *QueryCatalog, raw *ast.RawStmt, node ast.Node)
 			}
 		}
 		for _, t := range tables {
-			if scope != "" && scope != t.Rel.Name {
+			// Build the full table identifier (schema.table or just table)
+			fullTableName := t.Rel.Name
+			if t.Rel.Schema != "" {
+				fullTableName = t.Rel.Schema + "." + t.Rel.Name
+			}
+
+
+			// Match against either the full name (schema.table) or just the table name
+			if scope != "" && scope != t.Rel.Name && scope != fullTableName {
 				continue
 			}
 			tableName := c.quoteIdent(t.Rel.Name)
@@ -191,8 +199,10 @@ func (c *Compiler) expandStmt(qc *QueryCatalog, raw *ast.RawStmt, node ast.Node)
 			}
 		}
 
+		loc := res.Location - raw.StmtLocation
+
 		edits = append(edits, source.Edit{
-			Location: res.Location - raw.StmtLocation,
+			Location: loc,
 			Old:      oldString,
 			OldFunc:  oldFunc,
 			New:      strings.Join(cols, ", "),

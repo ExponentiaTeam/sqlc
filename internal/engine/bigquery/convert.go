@@ -204,6 +204,12 @@ func convertDotStar(node *zetasqlast.DotStarNode) ast.Node {
 		return &ast.TODO{}
 	}
 
+	// Get location from ZetaSQL node - this is the location of the `.*` part
+	var location int
+	if locRange := node.ParseLocationRange(); locRange != nil {
+		location = locRange.Start().ByteOffset()
+	}
+
 	// Extract the path (table/schema qualifier)
 	pathExpr := node.Expr()
 	if pathExpr == nil {
@@ -212,7 +218,13 @@ func convertDotStar(node *zetasqlast.DotStarNode) ast.Node {
 			Fields: &ast.List{
 				Items: []ast.Node{&ast.A_Star{}},
 			},
+			Location: location,
 		}
+	}
+
+	// Get the location of the path expression (the beginning of the qualified star)
+	if pathLocRange := pathExpr.ParseLocationRange(); pathLocRange != nil {
+		location = pathLocRange.Start().ByteOffset()
 	}
 
 	// Convert path expression to get table qualifier
@@ -232,7 +244,8 @@ func convertDotStar(node *zetasqlast.DotStarNode) ast.Node {
 		fields.Items = append(fields.Items, &ast.A_Star{})
 
 		return &ast.ColumnRef{
-			Fields: fields,
+			Fields:   fields,
+			Location: location,
 		}
 	}
 
@@ -241,6 +254,7 @@ func convertDotStar(node *zetasqlast.DotStarNode) ast.Node {
 		Fields: &ast.List{
 			Items: []ast.Node{&ast.A_Star{}},
 		},
+		Location: location,
 	}
 }
 
@@ -257,15 +271,22 @@ func convertSelectColumn(node *zetasqlast.SelectColumnNode) ast.Node {
 		// Check if this is SELECT * (unqualified star)
 		if starNode, ok := expr.(*zetasqlast.StarNode); ok {
 			// Create a ColumnRef with A_Star for SELECT *
-			target.Val = &ast.ColumnRef{
+			columnRef := &ast.ColumnRef{
 				Fields: &ast.List{
 					Items: []ast.Node{&ast.A_Star{}},
 				},
 			}
+			target.Val = columnRef
+			target.Location = columnRef.Location
 			_ = starNode // Avoid unused variable warning
 		} else if dotStarNode, ok := expr.(*zetasqlast.DotStarNode); ok {
 			// Handle qualified star like schema.table.* or table.*
-			target.Val = convertDotStar(dotStarNode)
+			columnRef := convertDotStar(dotStarNode)
+			target.Val = columnRef
+			// Copy location from ColumnRef to ResTarget
+			if cr, ok := columnRef.(*ast.ColumnRef); ok {
+				target.Location = cr.Location
+			}
 		} else {
 			target.Val = convertExpression(expr)
 		}
