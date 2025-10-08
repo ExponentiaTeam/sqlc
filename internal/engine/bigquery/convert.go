@@ -198,6 +198,52 @@ func convertSelectList(node *zetasqlast.SelectListNode) *ast.List {
 	return list
 }
 
+// convertDotStar converts a qualified star expression (e.g., table.*, schema.table.*)
+func convertDotStar(node *zetasqlast.DotStarNode) ast.Node {
+	if node == nil {
+		return &ast.TODO{}
+	}
+
+	// Extract the path (table/schema qualifier)
+	pathExpr := node.Expr()
+	if pathExpr == nil {
+		// Fallback to unqualified star
+		return &ast.ColumnRef{
+			Fields: &ast.List{
+				Items: []ast.Node{&ast.A_Star{}},
+			},
+		}
+	}
+
+	// Convert path expression to get table qualifier
+	// For stg_LORWEB.lorweb_maestro_QTiendas.*, this should give us the path parts
+	if pe, ok := pathExpr.(*zetasqlast.PathExpressionNode); ok {
+		// Build Fields list: [schema, table, A_Star] or [table, A_Star]
+		fields := &ast.List{Items: []ast.Node{}}
+
+		// Add each path component as a String node
+		for _, name := range pe.Names() {
+			if name != nil {
+				fields.Items = append(fields.Items, &ast.String{Str: name.Name()})
+			}
+		}
+
+		// Add the star at the end
+		fields.Items = append(fields.Items, &ast.A_Star{})
+
+		return &ast.ColumnRef{
+			Fields: fields,
+		}
+	}
+
+	// Fallback
+	return &ast.ColumnRef{
+		Fields: &ast.List{
+			Items: []ast.Node{&ast.A_Star{}},
+		},
+	}
+}
+
 // convertSelectColumn converts a SELECT column
 func convertSelectColumn(node *zetasqlast.SelectColumnNode) ast.Node {
 	if node == nil {
@@ -208,7 +254,21 @@ func convertSelectColumn(node *zetasqlast.SelectColumnNode) ast.Node {
 
 	// Convert the expression
 	if expr := node.Expression(); expr != nil {
-		target.Val = convertExpression(expr)
+		// Check if this is SELECT * (unqualified star)
+		if starNode, ok := expr.(*zetasqlast.StarNode); ok {
+			// Create a ColumnRef with A_Star for SELECT *
+			target.Val = &ast.ColumnRef{
+				Fields: &ast.List{
+					Items: []ast.Node{&ast.A_Star{}},
+				},
+			}
+			_ = starNode // Avoid unused variable warning
+		} else if dotStarNode, ok := expr.(*zetasqlast.DotStarNode); ok {
+			// Handle qualified star like schema.table.* or table.*
+			target.Val = convertDotStar(dotStarNode)
+		} else {
+			target.Val = convertExpression(expr)
+		}
 	}
 
 	// Convert the alias if present
@@ -272,6 +332,31 @@ func convertHaving(node *zetasqlast.HavingNode) ast.Node {
 		return convertExpression(expr)
 	}
 	return nil
+}
+
+// convertOrderBy converts ORDER BY clause
+func convertOrderBy(node *zetasqlast.OrderByNode) *ast.List {
+	if node == nil {
+		return nil
+	}
+
+	list := &ast.List{}
+	for _, item := range node.OrderingExpressions() {
+		if item != nil {
+			sortBy := &ast.SortBy{}
+
+			// Convert the expression being sorted
+			if expr := item.Expression(); expr != nil {
+				sortBy.Node = convertExpression(expr)
+			}
+
+			// TODO: Handle ASC/DESC and NULLS FIRST/LAST if needed
+			// For now, just store the expression
+
+			list.Items = append(list.Items, sortBy)
+		}
+	}
+	return list
 }
 
 // convertTablePathExpression converts table path (e.g., project.dataset.table)
@@ -352,6 +437,8 @@ func convertExpression(node zetasqlast.ExpressionNode) ast.Node {
 		return convertFunctionCall(expr)
 	case *zetasqlast.StarNode:
 		return &ast.ColumnRef{Name: "*"}
+	case *zetasqlast.ParameterExprNode:
+		return convertParameterExpr(expr)
 	default:
 		return &ast.TODO{}
 	}
@@ -375,13 +462,18 @@ func convertColumnRef(node *zetasqlast.PathExpressionNode) ast.Node {
 		return &ast.TODO{}
 	}
 
-	// Simple column reference
-	if len(parts) == 1 {
-		return &ast.ColumnRef{Name: parts[0]}
+	// Create ColumnRef with proper Fields structure
+	fields := &ast.List{Items: []ast.Node{}}
+
+	// Add all path parts as String nodes
+	for _, part := range parts {
+		fields.Items = append(fields.Items, &ast.String{Str: part})
 	}
 
-	// table.column reference
-	return &ast.ColumnRef{Name: parts[len(parts)-1]}
+	return &ast.ColumnRef{
+		Fields: fields,
+		Name:   parts[len(parts)-1], // Keep name for backward compatibility
+	}
 }
 
 // convertIntLiteral converts integer literal
@@ -421,6 +513,39 @@ func convertBooleanLiteral(node *zetasqlast.BooleanLiteralNode) ast.Node {
 			Boolval: node.Value(),
 		},
 	}
+}
+
+// convertParameterExpr converts parameter expressions (? or @name)
+func convertParameterExpr(node *zetasqlast.ParameterExprNode) ast.Node {
+	if node == nil {
+		return &ast.TODO{}
+	}
+
+	// BigQuery supports both positional (?) and named (@name) parameters
+	// For positional parameters, Position() returns the index (1-based)
+	// For named parameters, Name() returns the identifier
+
+	paramRef := &ast.ParamRef{}
+
+	if nameNode := node.Name(); nameNode != nil {
+		// Named parameter like @user_id
+		// Store as a negative number to distinguish from positional
+		// The actual name will be in the Dollar field
+		paramRef.Number = -1
+		paramRef.Dollar = false
+		// Use negative location to distinguish from positional params
+		paramRef.Location = -1
+	} else {
+		// Positional parameter like ?
+		// Use Position() which is 1-based
+		paramRef.Number = node.Position()
+		paramRef.Dollar = false
+		// Use the parameter number as location to make each param unique
+		// This is needed for sqlc's deduplication logic in find_params.go
+		paramRef.Location = node.Position()
+	}
+
+	return paramRef
 }
 
 // convertBinaryExpression converts binary expressions (e.g., a + b, a = b)

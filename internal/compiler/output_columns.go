@@ -39,6 +39,9 @@ func (c *Compiler) OutputColumns(stmt ast.Node) ([]*catalog.Column, error) {
 }
 
 func hasStarRef(cf *ast.ColumnRef) bool {
+	if cf == nil || cf.Fields == nil {
+		return false
+	}
 	for _, item := range cf.Fields.Items {
 		if _, ok := item.(*ast.A_Star); ok {
 			return true
@@ -269,8 +272,23 @@ func (c *Compiler) outputColumns(qc *QueryCatalog, node ast.Node) ([]*Column, er
 				// TODO: This code is copied in func expand()
 				for _, t := range tables {
 					scope := astutils.Join(n.Fields, ".")
-					if scope != "" && scope != t.Rel.Name {
-						continue
+					// Check if scope matches the table
+					// scope can be:
+					//   "" (matches any table for SELECT *)
+					//   "table_name" (matches t.Rel.Name)
+					//   "schema.table_name" (matches schema + "." + table)
+					if scope != "" {
+						// Build fully qualified name
+						var fullName string
+						if t.Rel.Schema != "" {
+							fullName = t.Rel.Schema + "." + t.Rel.Name
+						} else {
+							fullName = t.Rel.Name
+						}
+						// Check both simple name and fully qualified name
+						if scope != t.Rel.Name && scope != fullName {
+							continue
+						}
 					}
 					for _, c := range t.Columns {
 						cname := c.Name
