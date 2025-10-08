@@ -62,6 +62,7 @@ func (p *Parser) Parse(r io.Reader) ([]ast.Statement, error) {
 				stmtEnd := locRange.End().ByteOffset()
 				stmtStart := locRange.Start().ByteOffset()
 
+
 				// ZetaSQL doesn't include comments in the statement location,
 				// but sqlc needs the "-- name:" comment to identify the query.
 				// Look for "-- name:" or "/* name:" before this statement
@@ -70,6 +71,7 @@ func (p *Parser) Parse(r io.Reader) ([]ast.Statement, error) {
 				if nameCommentIdx == -1 {
 					nameCommentIdx = strings.LastIndex(precedingText, "/* name:")
 				}
+
 
 				if nameCommentIdx >= 0 {
 					// Found a name comment, include it in the statement

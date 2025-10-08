@@ -62,6 +62,7 @@ func Mutate(raw string, a []Edit) (string, error) {
 		return raw, nil
 	}
 
+
 	sort.Slice(a, func(i, j int) bool { return a[i].Location > a[j].Location })
 
 	s := raw
@@ -77,10 +78,12 @@ func Mutate(raw string, a []Edit) (string, error) {
 			oldLen = len(edit.Old)
 		}
 
+
 		stop := edit.Location + oldLen
 		if stop > len(s) {
 			return "", fmt.Errorf("edit stop location is out of bounds")
 		}
+
 
 		// If this is not the first edit, (applied backwards), check if
 		// this edit overlaps the previous one (and is therefore a developer error)
