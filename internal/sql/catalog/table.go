@@ -152,7 +152,15 @@ func (c *Catalog) getTable(tableName *ast.TableName) (*Schema, *Table, error) {
 		}
 	}
 	if schema == nil {
-		return nil, nil, sqlerr.SchemaNotFound(schemaName)
+		// For BigQuery (and potentially other engines), auto-create the schema if it doesn't exist
+		// This is because BigQuery datasets are referenced inline and may not have explicit CREATE SCHEMA statements
+		if schemaName != "" && schemaName != c.DefaultSchema {
+			// Create the schema automatically
+			c.Schemas = append(c.Schemas, &Schema{Name: schemaName})
+			schema = c.Schemas[len(c.Schemas)-1]
+		} else {
+			return nil, nil, sqlerr.SchemaNotFound(schemaName)
+		}
 	}
 	table, _, err := schema.getTable(tableName)
 	if err != nil {
@@ -254,7 +262,15 @@ func (c *Catalog) createTable(stmt *ast.CreateTableStmt) error {
 	}
 	schema, err := c.getSchema(ns)
 	if err != nil {
-		return err
+		// For BigQuery (and potentially other engines), auto-create the schema if it doesn't exist
+		// This is because BigQuery datasets are referenced inline and may not have explicit CREATE SCHEMA statements
+		if ns != "" && ns != c.DefaultSchema {
+			// Create the schema automatically
+			c.Schemas = append(c.Schemas, &Schema{Name: ns})
+			schema = c.Schemas[len(c.Schemas)-1]
+		} else {
+			return err
+		}
 	}
 	_, _, err = schema.getTable(stmt.Name)
 	if err == nil && stmt.IfNotExists {

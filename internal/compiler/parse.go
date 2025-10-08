@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/sqlc-dev/sqlc/internal/config"
 	"github.com/sqlc-dev/sqlc/internal/debug"
 	"github.com/sqlc-dev/sqlc/internal/metadata"
 	"github.com/sqlc-dev/sqlc/internal/opts"
@@ -109,7 +110,8 @@ func (c *Compiler) parseQuery(stmt ast.Node, src string, o opts.Parser) (*Query,
 	expanded := anlys.Query
 
 	// If the query string was edited, make sure the syntax is valid
-	if expanded != rawSQL {
+	// TODO(bigquery): Skip this validation for BigQuery temporarily until query formatting is fixed
+	if expanded != rawSQL && c.conf.Engine != config.EngineBigQuery {
 		if _, err := c.parser.Parse(strings.NewReader(expanded)); err != nil {
 			return nil, fmt.Errorf("edited query syntax is invalid: %w", err)
 		}

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/goccy/go-zetasql"
 	zetasqlast "github.com/goccy/go-zetasql/ast"
@@ -39,31 +40,61 @@ func (p *Parser) Parse(r io.Reader) ([]ast.Statement, error) {
 			return nil, normalizeError(err)
 		}
 
+		// Process the statement if we got one
+		if zetaNode != nil {
+			// Convert ZetaSQL AST to sqlc AST
+			sqlcNode, err := convertStatement(zetaNode)
+			if err != nil {
+				if errors.Is(err, errSkip) {
+					// Skip this statement but continue parsing
+					if atEndOfInput {
+						break
+					}
+					continue
+				}
+				return nil, err
+			}
+
+			// Get location information from ZetaSQL AST node
+			stmtLocation := 0
+			stmtLen := len(sqlQuery)
+			if locRange := zetaNode.ParseLocationRange(); locRange != nil {
+				stmtEnd := locRange.End().ByteOffset()
+				stmtStart := locRange.Start().ByteOffset()
+
+				// ZetaSQL doesn't include comments in the statement location,
+				// but sqlc needs the "-- name:" comment to identify the query.
+				// Look for "-- name:" or "/* name:" before this statement
+				precedingText := sqlQuery[0:stmtStart]
+				nameCommentIdx := strings.LastIndex(precedingText, "-- name:")
+				if nameCommentIdx == -1 {
+					nameCommentIdx = strings.LastIndex(precedingText, "/* name:")
+				}
+
+				if nameCommentIdx >= 0 {
+					// Found a name comment, include it in the statement
+					stmtLocation = nameCommentIdx
+				} else {
+					stmtLocation = stmtStart
+				}
+
+				stmtLen = stmtEnd - stmtLocation
+			}
+
+			// Wrap in RawStmt
+			statements = append(statements, ast.Statement{
+				Raw: &ast.RawStmt{
+					Stmt:         sqlcNode,
+					StmtLocation: stmtLocation,
+					StmtLen:      stmtLen,
+				},
+			})
+		}
+
+		// Check for end of input AFTER processing the statement
 		if atEndOfInput {
 			break
 		}
-
-		if zetaNode == nil {
-			continue
-		}
-
-		// Convert ZetaSQL AST to sqlc AST
-		sqlcNode, err := convertStatement(zetaNode)
-		if err != nil {
-			if errors.Is(err, errSkip) {
-				continue
-			}
-			return nil, err
-		}
-
-		// Wrap in RawStmt
-		statements = append(statements, ast.Statement{
-			Raw: &ast.RawStmt{
-				Stmt:         sqlcNode,
-				StmtLocation: 0,
-				StmtLen:      len(sqlQuery),
-			},
-		})
 	}
 
 	return statements, nil
@@ -115,15 +146,36 @@ func convertQueryStatement(node *zetasqlast.QueryStatementNode) (ast.Node, error
 	}
 
 	// Type assert to SelectNode (most common case)
+	var selectStmt *ast.SelectStmt
 	if selectNode, ok := queryExpr.(*zetasqlast.SelectNode); ok {
-		return convertSelectNode(selectNode), nil
+		selectStmt = convertSelectNode(selectNode)
+	} else {
+		// For other query expression types, return TODO for now
+		selectStmt = &ast.SelectStmt{
+			TargetList: &ast.List{},
+			FromClause: &ast.List{},
+		}
 	}
 
-	// For other query expression types, return TODO for now
-	return &ast.SelectStmt{
-		TargetList: &ast.List{},
-		FromClause: &ast.List{},
-	}, nil
+	// Extract LIMIT and OFFSET from the QueryNode (not SelectNode)
+	if limitOffset := query.LimitOffset(); limitOffset != nil {
+		// Convert LIMIT
+		if limitExpr := limitOffset.Limit(); limitExpr != nil {
+			selectStmt.LimitCount = convertExpression(limitExpr)
+		}
+
+		// Convert OFFSET
+		if offsetExpr := limitOffset.Offset(); offsetExpr != nil {
+			selectStmt.LimitOffset = convertExpression(offsetExpr)
+		}
+	}
+
+	// Extract ORDER BY from the QueryNode
+	if orderBy := query.OrderBy(); orderBy != nil {
+		selectStmt.SortClause = convertOrderBy(orderBy)
+	}
+
+	return selectStmt, nil
 }
 
 // convertInsertStatement converts a ZetaSQL INSERT statement to sqlc AST
@@ -301,11 +353,10 @@ func convertCreateTableStatement(node *zetasqlast.CreateTableStatementNode) (ast
 		return nil, fmt.Errorf("nil CreateTableStatementNode")
 	}
 
-	stmt := &ast.CreateStmt{
-		Relation:    &ast.RangeVar{},
-		TableElts:   &ast.List{},
-		Constraints: &ast.List{},
-		Options:     &ast.List{},
+	stmt := &ast.CreateTableStmt{
+		IfNotExists: false,
+		Name:        &ast.TableName{},
+		Cols:        []*ast.ColumnDef{},
 	}
 
 	// Parse table name (with project.dataset.table support)
@@ -318,17 +369,17 @@ func convertCreateTableStatement(node *zetasqlast.CreateTableStatementNode) (ast
 		}
 		if len(parts) > 0 {
 			// Last part is table name
-			tableName := parts[len(parts)-1]
-			stmt.Relation.Relname = &tableName
+			stmt.Name.Name = parts[len(parts)-1]
 
 			// Second-to-last part is dataset/schema name
 			if len(parts) > 1 {
-				schemaName := parts[len(parts)-2]
-				stmt.Relation.Schemaname = &schemaName
+				stmt.Name.Schema = parts[len(parts)-2]
 			}
 
-			// First part could be project (not used in AST, but parsed)
-			// BigQuery format: project.dataset.table
+			// First part could be project (catalog name)
+			if len(parts) > 2 {
+				stmt.Name.Catalog = parts[0]
+			}
 		}
 	}
 
@@ -355,12 +406,26 @@ func convertCreateTableStatement(node *zetasqlast.CreateTableStatementNode) (ast
 
 				// Get column type
 				if colSchema := colDef.Schema(); colSchema != nil {
-					// TODO: Implement proper type conversion from ZetaSQL to sqlc types
-					// For now, use a placeholder
-					columnDef.TypeName.Name = "TEXT" // Placeholder
+					// The type is stored as the first child of ColumnSchema, which is a PathExpressionNode
+					if colSchema.NumChildren() > 0 {
+						if typeNode, ok := colSchema.Child(0).(*zetasqlast.PathExpressionNode); ok {
+							var typeParts []string
+							for _, name := range typeNode.Names() {
+								if name != nil {
+									typeParts = append(typeParts, name.Name())
+								}
+							}
+							// For simple types like STRING, INT64, this will be a single element
+							// For complex types like ARRAY<STRING>, this might have multiple parts
+							if len(typeParts) > 0 {
+								// Use the last part as the type name (most specific)
+								columnDef.TypeName.Name = typeParts[len(typeParts)-1]
+							}
+						}
+					}
 				}
 
-				stmt.TableElts.Items = append(stmt.TableElts.Items, columnDef)
+				stmt.Cols = append(stmt.Cols, columnDef)
 			}
 		}
 	}
