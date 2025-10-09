@@ -1,0 +1,12 @@
+{
+  "version": "1",
+  "packages": [
+    {
+      "path": "test_db",
+      "engine": "bigquery",
+      "name": "testdb",
+      "schema": "test_schema.sql",
+      "queries": "test_query.sql"
+    }
+  ]
+}

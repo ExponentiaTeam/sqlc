@@ -1,0 +1,11 @@
+ git filter-repo --path CLAUDE.md  --invert-paths --refs refs/heads/add-bigquery-support
+ git filter-repo --path CLAUDE_OPTIMIZATIONS.md --invert-paths --refs refs/heads/add-bigquery-support
+ git filter-repo --path DEMO_BIGQUERY.md --invert-paths --refs refs/heads/add-bigquery-support
+ git filter-repo --path SESSION_SUMMARY.md --invert-paths --refs refs/heads/add-bigquery-support
+ git filter-repo --path TASKEX.md --invert-paths --refs refs/heads/add-bigquery-support
+ git filter-repo --path TESTING_BIGQUERY.md --invert-paths --refs refs/heads/add-bigquery-support
+ git filter-repo --path Tasks.md --invert-paths --refs refs/heads/add-bigquery-support
+ git filter-repo --path WORKPLAN.md --invert-paths --refs refs/heads/add-bigquery-support
+ git filter-repo --path sync.sh --invert-paths --refs refs/heads/add-bigquery-support
+ git filter-repo --path test_bigquery_connection.go --invert-paths --refs refs/heads/add-bigquery-support
+ git filter-repo --path test_generated/bigquery --invert-paths --refs refs/heads/add-bigquery-support

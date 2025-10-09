@@ -1,0 +1,21 @@
+# Binaries
+bq-playground
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test binary, built with `go test -c`
+*.test
+
+# Output of the go coverage tool
+*.out
+
+# Go workspace file
+go.work
+
+# Credentials (should never be committed!)
+*.json
+test_credentials.json
+credentials.json

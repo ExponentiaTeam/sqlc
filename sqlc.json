@@ -1,0 +1,12 @@
+{
+  "version": "1",
+  "packages": [
+    {
+      "path": "db",
+      "engine": "bigquery",
+      "name": "db",
+      "schema": "sql/bigquery/schema.sql",
+      "queries": ["sql/bigquery/lorweb_internal_users.sql"]
+    }
+  ]
+}
