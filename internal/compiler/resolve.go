@@ -118,11 +118,16 @@ func (comp *Compiler) resolveCatalogRefs(qc *QueryCatalog, rvs []*ast.RangeVar, 
 		case *limitOffset:
 			defaultP := named.NewInferredParam("offset", true)
 			p, isNamed := params.FetchMerge(ref.ref.Number, defaultP)
+			// Use INT64 for BigQuery compatibility, integer for other databases
+			dataType := "integer"
+			if comp.conf.Engine == "bigquery" {
+				dataType = "INT64"
+			}
 			a = append(a, Parameter{
 				Number: ref.ref.Number,
 				Column: &Column{
 					Name:         p.Name(),
-					DataType:     "integer",
+					DataType:     dataType,
 					NotNull:      p.NotNull(),
 					IsNamedParam: isNamed,
 				},
@@ -131,11 +136,16 @@ func (comp *Compiler) resolveCatalogRefs(qc *QueryCatalog, rvs []*ast.RangeVar, 
 		case *limitCount:
 			defaultP := named.NewInferredParam("limit", true)
 			p, isNamed := params.FetchMerge(ref.ref.Number, defaultP)
+			// Use INT64 for BigQuery compatibility, integer for other databases
+			dataType := "integer"
+			if comp.conf.Engine == "bigquery" {
+				dataType = "INT64"
+			}
 			a = append(a, Parameter{
 				Number: ref.ref.Number,
 				Column: &Column{
 					Name:         p.Name(),
-					DataType:     "integer",
+					DataType:     dataType,
 					NotNull:      p.NotNull(),
 					IsNamedParam: isNamed,
 				},

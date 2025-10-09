@@ -460,6 +460,10 @@ func convertExpression(node zetasqlast.ExpressionNode) ast.Node {
 		return &ast.ColumnRef{Name: "*"}
 	case *zetasqlast.ParameterExprNode:
 		return convertParameterExpr(expr)
+	case *zetasqlast.AndExprNode:
+		return convertAndExpr(expr)
+	case *zetasqlast.OrExprNode:
+		return convertOrExpr(expr)
 	default:
 		return &ast.TODO{}
 	}
@@ -559,14 +563,83 @@ func convertParameterExpr(node *zetasqlast.ParameterExprNode) ast.Node {
 	} else {
 		// Positional parameter like ?
 		// Use Position() which is 1-based
-		paramRef.Number = node.Position()
+		pos := node.Position()
+		paramRef.Number = pos
 		paramRef.Dollar = false
 		// Use the parameter number as location to make each param unique
 		// This is needed for sqlc's deduplication logic in find_params.go
-		paramRef.Location = node.Position()
+		paramRef.Location = pos
 	}
 
 	return paramRef
+}
+
+// convertAndExpr converts AND expressions (logical conjunction)
+func convertAndExpr(node *zetasqlast.AndExprNode) ast.Node {
+	if node == nil {
+		return &ast.TODO{}
+	}
+
+	// AndExpr has multiple conjuncts (operands)
+	conjuncts := node.Conjuncts()
+	if len(conjuncts) == 0 {
+		return &ast.TODO{}
+	}
+
+	// If only one conjunct, return it directly
+	if len(conjuncts) == 1 {
+		return convertExpression(conjuncts[0])
+	}
+
+	// Build a tree of BoolExpr nodes for multiple conjuncts
+	// For "a AND b AND c", we need BoolExpr(AND, [a, b, c])
+	boolExpr := &ast.BoolExpr{
+		Boolop: ast.BoolExprTypeAnd,
+		Args:   &ast.List{Items: []ast.Node{}},
+	}
+
+	for _, conjunct := range conjuncts {
+		if conjunct != nil {
+			converted := convertExpression(conjunct)
+			boolExpr.Args.Items = append(boolExpr.Args.Items, converted)
+		}
+	}
+
+	return boolExpr
+}
+
+// convertOrExpr converts OR expressions (logical disjunction)
+func convertOrExpr(node *zetasqlast.OrExprNode) ast.Node {
+	if node == nil {
+		return &ast.TODO{}
+	}
+
+	// OrExpr has multiple disjuncts (operands)
+	disjuncts := node.Disjuncts()
+	if len(disjuncts) == 0 {
+		return &ast.TODO{}
+	}
+
+	// If only one disjunct, return it directly
+	if len(disjuncts) == 1 {
+		return convertExpression(disjuncts[0])
+	}
+
+	// Build a tree of BoolExpr nodes for multiple disjuncts
+	// For "a OR b OR c", we need BoolExpr(OR, [a, b, c])
+	boolExpr := &ast.BoolExpr{
+		Boolop: ast.BoolExprTypeOr,
+		Args:   &ast.List{Items: []ast.Node{}},
+	}
+
+	for _, disjunct := range disjuncts {
+		if disjunct != nil {
+			converted := convertExpression(disjunct)
+			boolExpr.Args.Items = append(boolExpr.Args.Items, converted)
+		}
+	}
+
+	return boolExpr
 }
 
 // convertBinaryExpression converts binary expressions (e.g., a + b, a = b)

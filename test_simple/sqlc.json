@@ -1,0 +1,12 @@
+{
+  "version": "1",
+  "packages": [
+    {
+      "path": "db",
+      "engine": "bigquery",
+      "name": "db",
+      "schema": "real_schema.sql",
+      "queries": ["real_query.sql", "demo_queries.sql", "special_tables_queries.sql"]
+    }
+  ]
+}

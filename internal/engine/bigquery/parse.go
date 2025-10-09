@@ -4,12 +4,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"sort"
 	"strings"
 
 	"github.com/goccy/go-zetasql"
 	zetasqlast "github.com/goccy/go-zetasql/ast"
 	"github.com/sqlc-dev/sqlc/internal/source"
 	"github.com/sqlc-dev/sqlc/internal/sql/ast"
+	"github.com/sqlc-dev/sqlc/internal/sql/astutils"
 )
 
 func NewParser() *Parser {
@@ -54,6 +56,9 @@ func (p *Parser) Parse(r io.Reader) ([]ast.Statement, error) {
 				}
 				return nil, err
 			}
+
+			// Renumber parameters sequentially (ZetaSQL may assign non-sequential numbers)
+			renumberParameters(sqlcNode)
 
 			// Get location information from ZetaSQL AST node
 			stmtLocation := 0
@@ -100,6 +105,35 @@ func (p *Parser) Parse(r io.Reader) ([]ast.Statement, error) {
 	}
 
 	return statements, nil
+}
+
+// renumberParameters renumbers all parameters in the AST sequentially (1, 2, 3...)
+// This is needed because ZetaSQL may assign non-sequential numbers when mixing
+// different parameter contexts (e.g., WHERE + LIMIT + OFFSET)
+func renumberParameters(node ast.Node) {
+	// Collect all parameter references with their locations
+	type paramLoc struct {
+		ref *ast.ParamRef
+		loc int
+	}
+	var params []paramLoc
+
+	// Walk the AST and collect all ParamRef nodes
+	astutils.Walk(astutils.VisitorFunc(func(n ast.Node) {
+		if ref, ok := n.(*ast.ParamRef); ok {
+			params = append(params, paramLoc{ref: ref, loc: ref.Location})
+		}
+	}), node)
+
+	// Sort by location to maintain order
+	sort.Slice(params, func(i, j int) bool {
+		return params[i].loc < params[j].loc
+	})
+
+	// Renumber sequentially
+	for i, p := range params {
+		p.ref.Number = i + 1
+	}
 }
 
 // convertStatement converts a ZetaSQL AST statement node to sqlc AST

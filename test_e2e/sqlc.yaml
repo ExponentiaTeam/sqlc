@@ -1,0 +1,16 @@
+version: "2"
+sql:
+  - engine: "bigquery"
+    queries: "queries.sql"
+    schema: "schema.sql"
+    gen:
+      go:
+        package: "e2etest"
+        out: "gen"
+        sql_package: "database/sql"
+        emit_json_tags: true
+        emit_prepared_queries: false
+        emit_interface: false
+        emit_exact_table_names: true
+    database:
+      uri: "bigquery://gifted-airway-459807-s9/sqlce2etest"

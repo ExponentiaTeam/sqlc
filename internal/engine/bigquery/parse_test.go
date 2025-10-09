@@ -8,29 +8,27 @@ import (
 func TestParseBasicSelect(t *testing.T) {
 	parser := NewParser()
 
-	// Test that the parser can at least attempt to parse a simple SELECT
+	// Test that the parser successfully parses a simple SELECT
 	sql := "SELECT id, name FROM users WHERE id = 1"
 	reader := strings.NewReader(sql)
 
-	_, err := parser.Parse(reader)
+	stmts, err := parser.Parse(reader)
 
-	// We expect an error since AST conversion is not yet implemented
-	// But we should NOT get a "parser not yet implemented" error
-	// Instead we should get "query statement conversion not yet implemented"
-	if err == nil {
-		t.Fatal("expected error for unimplemented conversion, got nil")
+	// Parsing should now succeed since conversion is implemented
+	if err != nil {
+		t.Fatalf("expected successful parse, got error: %v", err)
 	}
 
-	// Verify we got past the initial parsing stage
-	if strings.Contains(err.Error(), "BigQuery parser not yet implemented") {
-		t.Errorf("parser should use ZetaSQL, got error: %v", err)
+	if len(stmts) != 1 {
+		t.Fatalf("expected 1 statement, got %d", len(stmts))
 	}
 
-	// We should get the conversion error instead
-	if !strings.Contains(err.Error(), "conversion not yet implemented") &&
-		!strings.Contains(err.Error(), "unsupported statement type") {
-		t.Logf("Got expected error type: %v", err)
+	// Verify we got a valid statement
+	if stmts[0].Raw == nil {
+		t.Fatal("expected valid RawStmt, got nil")
 	}
+
+	t.Logf("✓ Successfully parsed basic SELECT statement")
 }
 
 func TestParseInvalidSQL(t *testing.T) {

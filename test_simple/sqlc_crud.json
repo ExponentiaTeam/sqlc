@@ -1,0 +1,12 @@
+{
+  "version": "1",
+  "packages": [
+    {
+      "path": "db_crud",
+      "engine": "bigquery",
+      "name": "db_crud",
+      "schema": "crud_schema.sql",
+      "queries": "test_params.sql"
+    }
+  ]
+}
