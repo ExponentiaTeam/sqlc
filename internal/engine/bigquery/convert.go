@@ -125,6 +125,8 @@ func convertNode(node zetasqlast.Node) ast.Node {
 		return convertFromClause(n)
 	case *zetasqlast.WhereClauseNode:
 		return convertWhereClause(n)
+	case *zetasqlast.JoinNode:
+		return convertJoinNode(n)
 	case *zetasqlast.TablePathExpressionNode:
 		return convertTablePathExpression(n)
 	case *zetasqlast.PathExpressionNode:
@@ -276,9 +278,12 @@ func convertSelectColumn(node *zetasqlast.SelectColumnNode) ast.Node {
 					Items: []ast.Node{&ast.A_Star{}},
 				},
 			}
+			// Get location from ZetaSQL node
+			if locRange := starNode.ParseLocationRange(); locRange != nil {
+				columnRef.Location = locRange.Start().ByteOffset()
+			}
 			target.Val = columnRef
 			target.Location = columnRef.Location
-			_ = starNode // Avoid unused variable warning
 		} else if dotStarNode, ok := expr.(*zetasqlast.DotStarNode); ok {
 			// Handle qualified star like schema.table.* or table.*
 			columnRef := convertDotStar(dotStarNode)
@@ -314,6 +319,59 @@ func convertFromClause(node *zetasqlast.FromClauseNode) *ast.List {
 		list.Items = append(list.Items, convertNode(tableExpr))
 	}
 	return list
+}
+
+// convertJoinNode converts a JOIN node
+func convertJoinNode(node *zetasqlast.JoinNode) ast.Node {
+	if node == nil {
+		return &ast.TODO{}
+	}
+
+	joinExpr := &ast.JoinExpr{
+		Jointype: ast.JoinTypeInner, // Default to INNER
+	}
+
+	// Map ZetaSQL join type to sqlc join type
+	switch node.JoinType() {
+	case zetasqlast.DefaultJoinType, zetasqlast.InnerJoinType:
+		joinExpr.Jointype = ast.JoinTypeInner
+	case zetasqlast.LeftJoinType:
+		joinExpr.Jointype = ast.JoinTypeLeft
+	case zetasqlast.RightJoinType:
+		joinExpr.Jointype = ast.JoinTypeRight
+	case zetasqlast.FullJoinType:
+		joinExpr.Jointype = ast.JoinTypeFull
+	}
+
+	// Convert left-hand side (first table)
+	if lhs := node.Lhs(); lhs != nil {
+		joinExpr.Larg = convertNode(lhs)
+	}
+
+	// Convert right-hand side (second table)
+	if rhs := node.Rhs(); rhs != nil {
+		joinExpr.Rarg = convertNode(rhs)
+	}
+
+	// Convert ON clause
+	if onClause := node.OnClause(); onClause != nil {
+		if expr := onClause.Expression(); expr != nil {
+			joinExpr.Quals = convertExpression(expr)
+		}
+	}
+
+	// Convert USING clause (if present)
+	if usingClause := node.UsingClause(); usingClause != nil {
+		list := &ast.List{}
+		for _, key := range usingClause.Keys() {
+			if key != nil {
+				list.Items = append(list.Items, convertNode(key))
+			}
+		}
+		joinExpr.UsingClause = list
+	}
+
+	return joinExpr
 }
 
 // convertWhereClause converts WHERE clause
@@ -387,7 +445,22 @@ func convertTablePathExpression(node *zetasqlast.TablePathExpressionNode) ast.No
 	}
 
 	if pathExpr := node.PathExpr(); pathExpr != nil {
-		return convertPathExpression(pathExpr)
+		rangeVar, ok := convertPathExpression(pathExpr).(*ast.RangeVar)
+		if !ok {
+			return &ast.TODO{}
+		}
+
+		// Handle alias if present
+		if aliasNode := node.Alias(); aliasNode != nil {
+			if identifier := aliasNode.Identifier(); identifier != nil {
+				aliasName := identifier.Name()
+				rangeVar.Alias = &ast.Alias{
+					Aliasname: &aliasName,
+				}
+			}
+		}
+
+		return rangeVar
 	}
 
 	return &ast.TODO{}

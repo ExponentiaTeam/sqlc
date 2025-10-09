@@ -44,6 +44,33 @@ func (p *Parser) Parse(r io.Reader) ([]ast.Statement, error) {
 
 		// Process the statement if we got one
 		if zetaNode != nil {
+			// Get location information from ZetaSQL AST node BEFORE conversion
+			stmtLocation := 0
+			stmtLen := len(sqlQuery)
+
+			if locRange := zetaNode.ParseLocationRange(); locRange != nil {
+				stmtEnd := locRange.End().ByteOffset()
+				stmtStart := locRange.Start().ByteOffset()
+
+				// ZetaSQL doesn't include comments in the statement location,
+				// but sqlc needs the "-- name:" comment to identify the query.
+				// Look for "-- name:" or "/* name:" before this statement
+				precedingText := sqlQuery[0:stmtStart]
+				nameCommentIdx := strings.LastIndex(precedingText, "-- name:")
+				if nameCommentIdx == -1 {
+					nameCommentIdx = strings.LastIndex(precedingText, "/* name:")
+				}
+
+				if nameCommentIdx >= 0 {
+					// Found a name comment, include it in the statement
+					stmtLocation = nameCommentIdx
+				} else {
+					stmtLocation = stmtStart
+				}
+
+				stmtLen = stmtEnd - stmtLocation
+			}
+
 			// Convert ZetaSQL AST to sqlc AST
 			sqlcNode, err := convertStatement(zetaNode)
 			if err != nil {
@@ -60,33 +87,9 @@ func (p *Parser) Parse(r io.Reader) ([]ast.Statement, error) {
 			// Renumber parameters sequentially (ZetaSQL may assign non-sequential numbers)
 			renumberParameters(sqlcNode)
 
-			// Get location information from ZetaSQL AST node
-			stmtLocation := 0
-			stmtLen := len(sqlQuery)
-			if locRange := zetaNode.ParseLocationRange(); locRange != nil {
-				stmtEnd := locRange.End().ByteOffset()
-				stmtStart := locRange.Start().ByteOffset()
-
-
-				// ZetaSQL doesn't include comments in the statement location,
-				// but sqlc needs the "-- name:" comment to identify the query.
-				// Look for "-- name:" or "/* name:" before this statement
-				precedingText := sqlQuery[0:stmtStart]
-				nameCommentIdx := strings.LastIndex(precedingText, "-- name:")
-				if nameCommentIdx == -1 {
-					nameCommentIdx = strings.LastIndex(precedingText, "/* name:")
-				}
-
-
-				if nameCommentIdx >= 0 {
-					// Found a name comment, include it in the statement
-					stmtLocation = nameCommentIdx
-				} else {
-					stmtLocation = stmtStart
-				}
-
-				stmtLen = stmtEnd - stmtLocation
-			}
+			// NOTE: We do NOT need to adjust locations because ZetaSQL returns locations
+			// that are already relative to the full sqlQuery string (including comments).
+			// adjustLocations(sqlcNode, locationOffset)
 
 			// Wrap in RawStmt
 			statements = append(statements, ast.Statement{
@@ -105,6 +108,33 @@ func (p *Parser) Parse(r io.Reader) ([]ast.Statement, error) {
 	}
 
 	return statements, nil
+}
+
+// adjustLocations adjusts all location values in the AST by the given offset.
+// This is needed because ZetaSQL's locations are relative to the SQL statement,
+// but sqlc needs locations relative to the file (including preceding comments).
+func adjustLocations(node ast.Node, offset int) {
+	if offset == 0 {
+		return
+	}
+
+	astutils.Walk(astutils.VisitorFunc(func(n ast.Node) {
+		switch node := n.(type) {
+		case *ast.ResTarget:
+			// Location 0 is valid (start of statement), so don't skip it
+			if node.Location >= 0 {
+				node.Location += offset
+			}
+		case *ast.ColumnRef:
+			if node.Location >= 0 {
+				node.Location += offset
+			}
+		case *ast.ParamRef:
+			if node.Location >= 0 {
+				node.Location += offset
+			}
+		}
+	}), node)
 }
 
 // renumberParameters renumbers all parameters in the AST sequentially (1, 2, 3...)
@@ -243,8 +273,11 @@ func convertInsertStatement(node *zetasqlast.InsertStatementNode) (ast.Node, err
 		}
 	}
 
-	// Convert query (SELECT part of INSERT ... SELECT)
-	if query := node.Query(); query != nil {
+	// Convert VALUES rows (INSERT ... VALUES)
+	if rows := node.Rows(); rows != nil {
+		stmt.SelectStmt = convertInsertValuesRowList(rows)
+	} else if query := node.Query(); query != nil {
+		// Convert query (INSERT ... SELECT)
 		stmt.SelectStmt = convertNode(query)
 	}
 
@@ -256,6 +289,36 @@ func convertInsertStatement(node *zetasqlast.InsertStatementNode) (ast.Node, err
 	}
 
 	return stmt, nil
+}
+
+// convertInsertValuesRowList converts INSERT VALUES rows to a SELECT statement
+// This is how sqlc represents VALUES: as a SELECT with value expressions
+func convertInsertValuesRowList(node *zetasqlast.InsertValuesRowListNode) ast.Node {
+	if node == nil {
+		return nil
+	}
+
+	// Create a SELECT statement to represent the VALUES
+	selectStmt := &ast.SelectStmt{
+		TargetList: &ast.List{},
+		ValuesLists: &ast.List{},
+	}
+
+	// Convert each row of values
+	for _, row := range node.Rows() {
+		if row != nil {
+			rowList := &ast.List{}
+			// Get the values from the row
+			for _, value := range row.Values() {
+				if value != nil {
+					rowList.Items = append(rowList.Items, convertExpression(value))
+				}
+			}
+			selectStmt.ValuesLists.Items = append(selectStmt.ValuesLists.Items, rowList)
+		}
+	}
+
+	return selectStmt
 }
 
 // convertUpdateStatement converts a ZetaSQL UPDATE statement to sqlc AST
