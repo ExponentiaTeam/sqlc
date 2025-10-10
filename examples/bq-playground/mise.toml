@@ -1,2 +1,78 @@
 [tools]
 go = "latest"
+
+# BigQuery Playground - mise tasks
+# Learn more about mise: https://mise.jdx.dev/
+
+[tasks.generate]
+description = "Generate Go code from SQL queries using sqlc"
+run = """
+sqlc generate
+echo ""
+echo "✨ Code generated successfully!"
+echo "📁 Generated files in: db/"
+echo "   • db.go"
+echo "   • models.go"
+echo "   • queries.sql.go"
+"""
+
+[tasks.dev]
+description = "Run the TUI application"
+run = "go run cmd/main.go"
+
+[tasks.seed]
+description = "Load sample data into BigQuery"
+run = """
+if [ -z "$GOOGLE_APPLICATION_CREDENTIALS" ]; then
+  echo "❌ Error: GOOGLE_APPLICATION_CREDENTIALS not set"
+  echo "Please set it to your test_credentials.json path:"
+  echo "  export GOOGLE_APPLICATION_CREDENTIALS=/path/to/test_credentials.json"
+  exit 1
+fi
+
+echo "🌱 Loading seed data into BigQuery..."
+bq query --project_id=gifted-airway-459807-s9 \
+  --use_legacy_sql=false < seed_data.sql
+echo "✅ Seed data loaded!"
+"""
+
+[tasks.check]
+description = "Verify prerequisites before running"
+run = """
+echo "🔍 Checking prerequisites..."
+echo ""
+
+# Check if sqlc is built
+if ! command -v sqlc &> /dev/null; then
+  echo "❌ sqlc not found in PATH"
+  echo "Run: mise build-sqlc"
+  exit 1
+fi
+echo "✅ sqlc found"
+
+# Check for credentials
+if [ -z "$GOOGLE_APPLICATION_CREDENTIALS" ]; then
+  echo "⚠️  GOOGLE_APPLICATION_CREDENTIALS not set"
+  echo "   Set it with: export GOOGLE_APPLICATION_CREDENTIALS=/path/to/test_credentials.json"
+else
+  echo "✅ GOOGLE_APPLICATION_CREDENTIALS set"
+fi
+
+# Check if bq CLI is available
+if command -v bq &> /dev/null; then
+  echo "✅ bq CLI found"
+else
+  echo "⚠️  bq CLI not found (optional, needed for seed task)"
+fi
+
+echo ""
+echo "Ready to go! 🚀"
+"""
+
+[tasks.clean]
+description = "Remove generated code"
+run = """
+echo "🧹 Cleaning generated files..."
+rm -f db/db.go db/models.go db/queries.sql.go
+echo "✅ Generated files removed"
+"""

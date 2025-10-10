@@ -99,6 +99,74 @@ func (comp *Compiler) resolveCatalogRefs(qc *QueryCatalog, rvs []*ast.RangeVar, 
 
 	var a []Parameter
 
+	// resolveResTargetParam resolves a parameter that references a table column via ResTarget.
+	// This is the common pattern for UPDATE SET clauses, INSERT column lists, and DELETE WHERE clauses.
+	// It looks up the column type from the catalog and creates a fully-typed Parameter.
+	resolveResTargetParam := func(ref paramRef, n *ast.ResTarget, defaultTable *ast.TableName) error {
+		if n.Name == nil {
+			return fmt.Errorf("*ast.ResTarget has nil name")
+		}
+		key := *n.Name
+
+		var schema, rel string
+		// Use defaultTable as fallback
+		if defaultTable != nil {
+			schema = defaultTable.Schema
+			rel = defaultTable.Name
+		}
+		// Override with explicit table reference if provided
+		if ref.rv != nil {
+			fqn, err := ParseTableName(ref.rv)
+			if err != nil {
+				return err
+			}
+			schema = fqn.Schema
+			rel = fqn.Name
+		}
+		// Use default schema if not specified
+		if schema == "" {
+			schema = c.DefaultSchema
+		}
+
+		// Look up table in catalog
+		tableMap, ok := typeMap[schema][rel]
+		if !ok {
+			return sqlerr.RelationNotFound(rel)
+		}
+
+		// Look up column in table
+		col, ok := tableMap[key]
+		if !ok {
+			return &sqlerr.Error{
+				Code:     "42703",
+				Message:  fmt.Sprintf("column %q does not exist", key),
+				Location: n.Location,
+			}
+		}
+
+		// Create parameter with inferred name and nullability from column
+		defaultP := named.NewInferredParam(key, col.IsNotNull)
+		p, isNamed := params.FetchMerge(ref.ref.Number, defaultP)
+
+		a = append(a, Parameter{
+			Number: ref.ref.Number,
+			Column: &Column{
+				Name:         p.Name(),
+				OriginalName: col.Name,
+				DataType:     dataType(&col.Type),
+				NotNull:      p.NotNull(),
+				Unsigned:     col.IsUnsigned,
+				IsArray:      col.IsArray,
+				ArrayDims:    col.ArrayDims,
+				Table:        &ast.TableName{Schema: schema, Name: rel},
+				Length:       col.Length,
+				IsNamedParam: isNamed,
+				IsSqlcSlice:  p.IsSqlcSlice(),
+			},
+		})
+		return nil
+	}
+
 	addUnknownParam := func(ref paramRef) {
 		defaultP := named.NewInferredParam(ref.name, false)
 		p, isNamed := params.FetchMerge(ref.ref.Number, defaultP)
@@ -113,7 +181,11 @@ func (comp *Compiler) resolveCatalogRefs(qc *QueryCatalog, rvs []*ast.RangeVar, 
 	}
 
 	for _, ref := range args {
+		// BREAKPOINT: Set breakpoint here to inspect ref.parent type for INSERT queries
 		switch n := ref.parent.(type) {
+
+		case nil:
+			addUnknownParam(ref)
 
 		case *limitOffset:
 			defaultP := named.NewInferredParam("offset", true)
@@ -462,59 +534,9 @@ func (comp *Compiler) resolveCatalogRefs(qc *QueryCatalog, rvs []*ast.RangeVar, 
 			}
 
 		case *ast.ResTarget:
-			if n.Name == nil {
-				return nil, fmt.Errorf("*ast.ResTarget has nil name")
-			}
-			key := *n.Name
-
-			var schema, rel string
-			// TODO: Deprecate defaultTable
-			if defaultTable != nil {
-				schema = defaultTable.Schema
-				rel = defaultTable.Name
-			}
-			if ref.rv != nil {
-				fqn, err := ParseTableName(ref.rv)
-				if err != nil {
-					return nil, err
-				}
-				schema = fqn.Schema
-				rel = fqn.Name
-			}
-			if schema == "" {
-				schema = c.DefaultSchema
-			}
-
-			tableMap, ok := typeMap[schema][rel]
-			if !ok {
-				return nil, sqlerr.RelationNotFound(rel)
-			}
-
-			if c, ok := tableMap[key]; ok {
-				defaultP := named.NewInferredParam(key, c.IsNotNull)
-				p, isNamed := params.FetchMerge(ref.ref.Number, defaultP)
-				a = append(a, Parameter{
-					Number: ref.ref.Number,
-					Column: &Column{
-						Name:         p.Name(),
-						OriginalName: c.Name,
-						DataType:     dataType(&c.Type),
-						NotNull:      p.NotNull(),
-						Unsigned:     c.IsUnsigned,
-						IsArray:      c.IsArray,
-						ArrayDims:    c.ArrayDims,
-						Table:        &ast.TableName{Schema: schema, Name: rel},
-						Length:       c.Length,
-						IsNamedParam: isNamed,
-						IsSqlcSlice:  p.IsSqlcSlice(),
-					},
-				})
-			} else {
-				return nil, &sqlerr.Error{
-					Code:     "42703",
-					Message:  fmt.Sprintf("column %q does not exist", key),
-					Location: n.Location,
-				}
+			// Use the extracted helper function for clean, reusable parameter resolution
+			if err := resolveResTargetParam(ref, n, defaultTable); err != nil {
+				return nil, err
 			}
 
 		case *ast.TypeCast:

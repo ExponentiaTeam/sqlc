@@ -1,6 +1,6 @@
 {
     "files.insertFinalNewline": true,
-    "go.goroot": "/Users/alfonso/.local/share/mise/installs/go/1.23.4",
+    "go.goroot": "/Users/alfonso/.local/share/mise/installs/go/1.25.1",
     "debug.javascript.defaultRuntimeExecutable": {
         "pwa-node": "/Users/alfonso/.local/share/mise/shims/node"
     },
