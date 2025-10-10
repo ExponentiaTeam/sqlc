@@ -1,4 +1,4 @@
-package bigquery
+package bigquery_test
 
 import (
 	"fmt"
@@ -7,6 +7,7 @@ import (
 
 	"github.com/sqlc-dev/sqlc/internal/compiler"
 	"github.com/sqlc-dev/sqlc/internal/config"
+	"github.com/sqlc-dev/sqlc/internal/engine/bigquery"
 	"github.com/sqlc-dev/sqlc/internal/sql/ast"
 	"github.com/sqlc-dev/sqlc/internal/sql/catalog"
 )
@@ -35,7 +36,7 @@ INSERT INTO sqlce2etest.users (id, username, email, is_active)
 VALUES (?, ?, ?, ?);`
 
 	comp := compiler.NewCompiler(c, nil, config.Config{Engine: "bigquery"})
-	parser := NewParser()
+	parser := bigquery.NewParser()
 	stmts, err := parser.Parse(strings.NewReader(sql))
 	if err != nil {
 		t.Fatalf("parse failed: %v", err)

@@ -6,6 +6,7 @@ package db
 
 import (
 	"database/sql"
+	"encoding/json"
 	"time"
 )
 
@@ -83,15 +84,18 @@ type Sqlce2etestOrder struct {
 }
 
 type Sqlce2etestProduct struct {
-	ID            int64          `json:"id"`
-	Name          string         `json:"name"`
-	Description   sql.NullString `json:"description"`
-	Price         string         `json:"price"`
-	StockQuantity int64          `json:"stock_quantity"`
-	Category      string         `json:"category"`
-	IsActive      bool           `json:"is_active"`
-	CreatedAt     time.Time      `json:"created_at"`
-	UpdatedAt     time.Time      `json:"updated_at"`
+	ID                int64           `json:"id"`
+	Name              string          `json:"name"`
+	Description       sql.NullString  `json:"description"`
+	Price             string          `json:"price"`
+	StockQuantity     int64           `json:"stock_quantity"`
+	Category          string          `json:"category"`
+	IsActive          bool            `json:"is_active"`
+	CreatedAt         time.Time       `json:"created_at"`
+	UpdatedAt         time.Time       `json:"updated_at"`
+	Tags              interface{}     `json:"tags"`
+	RelatedProductIds interface{}     `json:"related_product_ids"`
+	Specifications    json.RawMessage `json:"specifications"`
 }
 
 type Sqlce2etestTypeTest struct {
@@ -115,6 +119,14 @@ type Sqlce2etestTypeTest struct {
 	OptionalTime      sql.NullString  `json:"optional_time"`
 	RequiredBytes     []byte          `json:"required_bytes"`
 	OptionalBytes     []byte          `json:"optional_bytes"`
+	ArrayStrings      interface{}     `json:"array_strings"`
+	ArrayInts         interface{}     `json:"array_ints"`
+	ArrayBools        interface{}     `json:"array_bools"`
+	ArrayFloats       interface{}     `json:"array_floats"`
+	ArrayTimestamps   interface{}     `json:"array_timestamps"`
+	ArrayDates        interface{}     `json:"array_dates"`
+	JsonData          json.RawMessage `json:"json_data"`
+	Location          sql.NullString  `json:"location"`
 }
 
 type Sqlce2etestUser struct {

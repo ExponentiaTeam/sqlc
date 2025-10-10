@@ -14,6 +14,28 @@ func bigqueryType(req *plugin.GenerateRequest, options *opts.Options, col *plugi
 	columnType := sdk.DataType(col.Type)
 	notNull := col.NotNull || col.IsArray
 
+	// Handle ARRAY types first (before the switch statement)
+	// Arrays can be ARRAY<element_type> or just ARRAY
+	if len(columnType) >= 6 && columnType[:6] == "ARRAY<" {
+		// Parse the element type from ARRAY<element_type>
+		elementType, err := ParseBigQueryArrayElementType(columnType)
+		if err != nil {
+			// If we can't parse the element type, fallback to []interface{}
+			return "[]interface{}"
+		}
+
+		// Get the Go type for the element type (always treat elements as NOT NULL in arrays)
+		elementCol := &plugin.Column{
+			Type:    &plugin.Identifier{Name: elementType},
+			NotNull: true, // Array elements are never sql.Null*
+			IsArray: false,
+		}
+		goElementType := bigqueryType(req, options, elementCol)
+
+		// Return the slice type
+		return "[]" + goElementType
+	}
+
 	switch columnType {
 	// Integer type - INT64 is the only integer type in BigQuery
 	case "INT64", "INTEGER", "INT", "SMALLINT", "BIGINT", "TINYINT", "BYTEINT":
@@ -117,17 +139,13 @@ func bigqueryType(req *plugin.GenerateRequest, options *opts.Options, col *plugi
 
 	// JSON type
 	case "JSON":
-		// JSON can be mapped to string, or json.RawMessage
-		if notNull {
-			return "string"
-		}
-		return "sql.NullString"
+		// JSON is best mapped to json.RawMessage for efficient handling
+		// json.RawMessage is []byte, which can be nil for NULL values
+		return "json.RawMessage"
 
-	// ARRAY types
+	// ARRAY types without element type specification (fallback)
 	case "ARRAY":
-		// Arrays in BigQuery are complex - they need the element type
-		// For now, return a generic interface{} or []interface{}
-		// TODO: Parse ARRAY<element_type> and generate appropriate Go slice type
+		// Plain ARRAY without element type - fallback to []interface{}
 		return "[]interface{}"
 
 	// STRUCT types
@@ -171,11 +189,28 @@ func IsBigQueryStruct(col *plugin.Column) bool {
 
 // ParseBigQueryArrayElementType extracts the element type from ARRAY<T>
 // Returns the element type name, or an error if parsing fails
+// Handles nested types like ARRAY<STRUCT<...>> and ARRAY<ARRAY<...>>
 func ParseBigQueryArrayElementType(typeName string) (string, error) {
-	// TODO: Implement proper parser for ARRAY<element_type>
-	// For now, return a simple implementation
-	if len(typeName) < 7 || typeName[:6] != "ARRAY<" || typeName[len(typeName)-1] != '>' {
+	if len(typeName) < 7 || typeName[:6] != "ARRAY<" {
 		return "", fmt.Errorf("invalid ARRAY type: %s", typeName)
 	}
-	return typeName[6 : len(typeName)-1], nil
+
+	// Find the matching closing bracket by counting < and >
+	depth := 0
+	start := 6 // After "ARRAY<"
+
+	for i := start; i < len(typeName); i++ {
+		switch typeName[i] {
+		case '<':
+			depth++
+		case '>':
+			if depth == 0 {
+				// Found the matching closing bracket
+				return typeName[start:i], nil
+			}
+			depth--
+		}
+	}
+
+	return "", fmt.Errorf("invalid ARRAY type (mismatched brackets): %s", typeName)
 }
