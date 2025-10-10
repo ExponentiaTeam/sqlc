@@ -505,23 +505,50 @@ func convertCreateTableStatement(node *zetasqlast.CreateTableStatementNode) (ast
 
 				// Get column type
 				if colSchema := colDef.Schema(); colSchema != nil {
-					// The type is stored as the first child of ColumnSchema, which is a PathExpressionNode
-					if colSchema.NumChildren() > 0 {
-						if typeNode, ok := colSchema.Child(0).(*zetasqlast.PathExpressionNode); ok {
+					var fullTypeName string
+					isArray := false
+
+					// Check if this is an ArrayColumnSchemaNode (ARRAY type)
+					if arraySchema, ok := colSchema.(*zetasqlast.ArrayColumnSchemaNode); ok {
+						// This is an ARRAY column
+						isArray = true
+
+						// Get the element type from the array
+						if elementSchema := arraySchema.ElementSchema(); elementSchema != nil {
+							// Element schema should be a SimpleColumnSchemaNode
+							if simpleSchema, ok := elementSchema.(*zetasqlast.SimpleColumnSchemaNode); ok {
+								if typeNameNode := simpleSchema.TypeName(); typeNameNode != nil {
+									var elementTypeParts []string
+									for _, name := range typeNameNode.Names() {
+										if name != nil {
+											elementTypeParts = append(elementTypeParts, name.Name())
+										}
+									}
+									if len(elementTypeParts) > 0 {
+										elementType := elementTypeParts[len(elementTypeParts)-1]
+										fullTypeName = fmt.Sprintf("ARRAY<%s>", elementType)
+									}
+								}
+							}
+						}
+					} else if simpleSchema, ok := colSchema.(*zetasqlast.SimpleColumnSchemaNode); ok {
+						// This is a simple (non-array) type
+						if typeNameNode := simpleSchema.TypeName(); typeNameNode != nil {
 							var typeParts []string
-							for _, name := range typeNode.Names() {
+							for _, name := range typeNameNode.Names() {
 								if name != nil {
 									typeParts = append(typeParts, name.Name())
 								}
 							}
-							// For simple types like STRING, INT64, this will be a single element
-							// For complex types like ARRAY<STRING>, this might have multiple parts
 							if len(typeParts) > 0 {
-								// Use the last part as the type name (most specific)
-								columnDef.TypeName.Name = typeParts[len(typeParts)-1]
+								fullTypeName = typeParts[len(typeParts)-1]
 							}
 						}
 					}
+
+					// Set the type name and array flag
+					columnDef.TypeName.Name = fullTypeName
+					columnDef.IsArray = isArray
 
 					// Parse column constraints (NOT NULL, etc.)
 					if attrs := colSchema.Attributes(); attrs != nil {
