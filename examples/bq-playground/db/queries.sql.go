@@ -162,6 +162,70 @@ func (q *Queries) GetUser(ctx context.Context, id int64) (Sqlce2etestUser, error
 	return i, err
 }
 
+const insertTypeTest = `-- name: InsertTypeTest :exec
+INSERT INTO sqlce2etest.type_tests (
+    required_int, optional_int,
+    required_string, optional_string,
+    required_bool, optional_bool,
+    required_float, optional_float,
+    required_numeric, optional_numeric,
+    required_timestamp, optional_timestamp,
+    required_date, optional_date,
+    required_datetime, optional_datetime,
+    required_time, optional_time,
+    required_bytes, optional_bytes
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+`
+
+type InsertTypeTestParams struct {
+	RequiredInt       int64           `json:"required_int"`
+	OptionalInt       sql.NullInt64   `json:"optional_int"`
+	RequiredString    string          `json:"required_string"`
+	OptionalString    sql.NullString  `json:"optional_string"`
+	RequiredBool      bool            `json:"required_bool"`
+	OptionalBool      sql.NullBool    `json:"optional_bool"`
+	RequiredFloat     float64         `json:"required_float"`
+	OptionalFloat     sql.NullFloat64 `json:"optional_float"`
+	RequiredNumeric   string          `json:"required_numeric"`
+	OptionalNumeric   sql.NullString  `json:"optional_numeric"`
+	RequiredTimestamp time.Time       `json:"required_timestamp"`
+	OptionalTimestamp sql.NullTime    `json:"optional_timestamp"`
+	RequiredDate      time.Time       `json:"required_date"`
+	OptionalDate      sql.NullTime    `json:"optional_date"`
+	RequiredDatetime  time.Time       `json:"required_datetime"`
+	OptionalDatetime  sql.NullTime    `json:"optional_datetime"`
+	RequiredTime      string          `json:"required_time"`
+	OptionalTime      sql.NullString  `json:"optional_time"`
+	RequiredBytes     []byte          `json:"required_bytes"`
+	OptionalBytes     []byte          `json:"optional_bytes"`
+}
+
+func (q *Queries) InsertTypeTest(ctx context.Context, arg InsertTypeTestParams) error {
+	_, err := q.db.ExecContext(ctx, insertTypeTest,
+		arg.RequiredInt,
+		arg.OptionalInt,
+		arg.RequiredString,
+		arg.OptionalString,
+		arg.RequiredBool,
+		arg.OptionalBool,
+		arg.RequiredFloat,
+		arg.OptionalFloat,
+		arg.RequiredNumeric,
+		arg.OptionalNumeric,
+		arg.RequiredTimestamp,
+		arg.OptionalTimestamp,
+		arg.RequiredDate,
+		arg.OptionalDate,
+		arg.RequiredDatetime,
+		arg.OptionalDatetime,
+		arg.RequiredTime,
+		arg.OptionalTime,
+		arg.RequiredBytes,
+		arg.OptionalBytes,
+	)
+	return err
+}
+
 const listProducts = `-- name: ListProducts :many
 SELECT id, name, price, stock_quantity
 FROM sqlce2etest.products
@@ -430,6 +494,582 @@ func (q *Queries) SelectByActivity(ctx context.Context, isActive bool) ([]Sqlce2
 			&i.Email,
 			&i.CreatedAt,
 			&i.IsActive,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const selectByOptionalBool = `-- name: SelectByOptionalBool :many
+SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes FROM sqlce2etest.type_tests WHERE optional_bool = ?
+`
+
+func (q *Queries) SelectByOptionalBool(ctx context.Context, optionalBool sql.NullBool) ([]Sqlce2etestTypeTest, error) {
+	rows, err := q.db.QueryContext(ctx, selectByOptionalBool, optionalBool)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Sqlce2etestTypeTest{}
+	for rows.Next() {
+		var i Sqlce2etestTypeTest
+		if err := rows.Scan(
+			&i.RequiredInt,
+			&i.OptionalInt,
+			&i.RequiredString,
+			&i.OptionalString,
+			&i.RequiredBool,
+			&i.OptionalBool,
+			&i.RequiredFloat,
+			&i.OptionalFloat,
+			&i.RequiredNumeric,
+			&i.OptionalNumeric,
+			&i.RequiredTimestamp,
+			&i.OptionalTimestamp,
+			&i.RequiredDate,
+			&i.OptionalDate,
+			&i.RequiredDatetime,
+			&i.OptionalDatetime,
+			&i.RequiredTime,
+			&i.OptionalTime,
+			&i.RequiredBytes,
+			&i.OptionalBytes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const selectByOptionalFloat = `-- name: SelectByOptionalFloat :many
+SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes FROM sqlce2etest.type_tests WHERE optional_float = ?
+`
+
+func (q *Queries) SelectByOptionalFloat(ctx context.Context, optionalFloat sql.NullFloat64) ([]Sqlce2etestTypeTest, error) {
+	rows, err := q.db.QueryContext(ctx, selectByOptionalFloat, optionalFloat)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Sqlce2etestTypeTest{}
+	for rows.Next() {
+		var i Sqlce2etestTypeTest
+		if err := rows.Scan(
+			&i.RequiredInt,
+			&i.OptionalInt,
+			&i.RequiredString,
+			&i.OptionalString,
+			&i.RequiredBool,
+			&i.OptionalBool,
+			&i.RequiredFloat,
+			&i.OptionalFloat,
+			&i.RequiredNumeric,
+			&i.OptionalNumeric,
+			&i.RequiredTimestamp,
+			&i.OptionalTimestamp,
+			&i.RequiredDate,
+			&i.OptionalDate,
+			&i.RequiredDatetime,
+			&i.OptionalDatetime,
+			&i.RequiredTime,
+			&i.OptionalTime,
+			&i.RequiredBytes,
+			&i.OptionalBytes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const selectByOptionalInt = `-- name: SelectByOptionalInt :many
+SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes FROM sqlce2etest.type_tests WHERE optional_int = ?
+`
+
+func (q *Queries) SelectByOptionalInt(ctx context.Context, optionalInt sql.NullInt64) ([]Sqlce2etestTypeTest, error) {
+	rows, err := q.db.QueryContext(ctx, selectByOptionalInt, optionalInt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Sqlce2etestTypeTest{}
+	for rows.Next() {
+		var i Sqlce2etestTypeTest
+		if err := rows.Scan(
+			&i.RequiredInt,
+			&i.OptionalInt,
+			&i.RequiredString,
+			&i.OptionalString,
+			&i.RequiredBool,
+			&i.OptionalBool,
+			&i.RequiredFloat,
+			&i.OptionalFloat,
+			&i.RequiredNumeric,
+			&i.OptionalNumeric,
+			&i.RequiredTimestamp,
+			&i.OptionalTimestamp,
+			&i.RequiredDate,
+			&i.OptionalDate,
+			&i.RequiredDatetime,
+			&i.OptionalDatetime,
+			&i.RequiredTime,
+			&i.OptionalTime,
+			&i.RequiredBytes,
+			&i.OptionalBytes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const selectByOptionalNumeric = `-- name: SelectByOptionalNumeric :many
+SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes FROM sqlce2etest.type_tests WHERE optional_numeric = ?
+`
+
+func (q *Queries) SelectByOptionalNumeric(ctx context.Context, optionalNumeric sql.NullString) ([]Sqlce2etestTypeTest, error) {
+	rows, err := q.db.QueryContext(ctx, selectByOptionalNumeric, optionalNumeric)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Sqlce2etestTypeTest{}
+	for rows.Next() {
+		var i Sqlce2etestTypeTest
+		if err := rows.Scan(
+			&i.RequiredInt,
+			&i.OptionalInt,
+			&i.RequiredString,
+			&i.OptionalString,
+			&i.RequiredBool,
+			&i.OptionalBool,
+			&i.RequiredFloat,
+			&i.OptionalFloat,
+			&i.RequiredNumeric,
+			&i.OptionalNumeric,
+			&i.RequiredTimestamp,
+			&i.OptionalTimestamp,
+			&i.RequiredDate,
+			&i.OptionalDate,
+			&i.RequiredDatetime,
+			&i.OptionalDatetime,
+			&i.RequiredTime,
+			&i.OptionalTime,
+			&i.RequiredBytes,
+			&i.OptionalBytes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const selectByOptionalString = `-- name: SelectByOptionalString :many
+SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes FROM sqlce2etest.type_tests WHERE optional_string = ?
+`
+
+func (q *Queries) SelectByOptionalString(ctx context.Context, optionalString sql.NullString) ([]Sqlce2etestTypeTest, error) {
+	rows, err := q.db.QueryContext(ctx, selectByOptionalString, optionalString)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Sqlce2etestTypeTest{}
+	for rows.Next() {
+		var i Sqlce2etestTypeTest
+		if err := rows.Scan(
+			&i.RequiredInt,
+			&i.OptionalInt,
+			&i.RequiredString,
+			&i.OptionalString,
+			&i.RequiredBool,
+			&i.OptionalBool,
+			&i.RequiredFloat,
+			&i.OptionalFloat,
+			&i.RequiredNumeric,
+			&i.OptionalNumeric,
+			&i.RequiredTimestamp,
+			&i.OptionalTimestamp,
+			&i.RequiredDate,
+			&i.OptionalDate,
+			&i.RequiredDatetime,
+			&i.OptionalDatetime,
+			&i.RequiredTime,
+			&i.OptionalTime,
+			&i.RequiredBytes,
+			&i.OptionalBytes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const selectByOptionalTimestamp = `-- name: SelectByOptionalTimestamp :many
+SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes FROM sqlce2etest.type_tests WHERE optional_timestamp = ?
+`
+
+func (q *Queries) SelectByOptionalTimestamp(ctx context.Context, optionalTimestamp sql.NullTime) ([]Sqlce2etestTypeTest, error) {
+	rows, err := q.db.QueryContext(ctx, selectByOptionalTimestamp, optionalTimestamp)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Sqlce2etestTypeTest{}
+	for rows.Next() {
+		var i Sqlce2etestTypeTest
+		if err := rows.Scan(
+			&i.RequiredInt,
+			&i.OptionalInt,
+			&i.RequiredString,
+			&i.OptionalString,
+			&i.RequiredBool,
+			&i.OptionalBool,
+			&i.RequiredFloat,
+			&i.OptionalFloat,
+			&i.RequiredNumeric,
+			&i.OptionalNumeric,
+			&i.RequiredTimestamp,
+			&i.OptionalTimestamp,
+			&i.RequiredDate,
+			&i.OptionalDate,
+			&i.RequiredDatetime,
+			&i.OptionalDatetime,
+			&i.RequiredTime,
+			&i.OptionalTime,
+			&i.RequiredBytes,
+			&i.OptionalBytes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const selectByRequiredBool = `-- name: SelectByRequiredBool :many
+SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes FROM sqlce2etest.type_tests WHERE required_bool = ?
+`
+
+func (q *Queries) SelectByRequiredBool(ctx context.Context, requiredBool bool) ([]Sqlce2etestTypeTest, error) {
+	rows, err := q.db.QueryContext(ctx, selectByRequiredBool, requiredBool)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Sqlce2etestTypeTest{}
+	for rows.Next() {
+		var i Sqlce2etestTypeTest
+		if err := rows.Scan(
+			&i.RequiredInt,
+			&i.OptionalInt,
+			&i.RequiredString,
+			&i.OptionalString,
+			&i.RequiredBool,
+			&i.OptionalBool,
+			&i.RequiredFloat,
+			&i.OptionalFloat,
+			&i.RequiredNumeric,
+			&i.OptionalNumeric,
+			&i.RequiredTimestamp,
+			&i.OptionalTimestamp,
+			&i.RequiredDate,
+			&i.OptionalDate,
+			&i.RequiredDatetime,
+			&i.OptionalDatetime,
+			&i.RequiredTime,
+			&i.OptionalTime,
+			&i.RequiredBytes,
+			&i.OptionalBytes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const selectByRequiredFloat = `-- name: SelectByRequiredFloat :many
+SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes FROM sqlce2etest.type_tests WHERE required_float = ?
+`
+
+func (q *Queries) SelectByRequiredFloat(ctx context.Context, requiredFloat float64) ([]Sqlce2etestTypeTest, error) {
+	rows, err := q.db.QueryContext(ctx, selectByRequiredFloat, requiredFloat)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Sqlce2etestTypeTest{}
+	for rows.Next() {
+		var i Sqlce2etestTypeTest
+		if err := rows.Scan(
+			&i.RequiredInt,
+			&i.OptionalInt,
+			&i.RequiredString,
+			&i.OptionalString,
+			&i.RequiredBool,
+			&i.OptionalBool,
+			&i.RequiredFloat,
+			&i.OptionalFloat,
+			&i.RequiredNumeric,
+			&i.OptionalNumeric,
+			&i.RequiredTimestamp,
+			&i.OptionalTimestamp,
+			&i.RequiredDate,
+			&i.OptionalDate,
+			&i.RequiredDatetime,
+			&i.OptionalDatetime,
+			&i.RequiredTime,
+			&i.OptionalTime,
+			&i.RequiredBytes,
+			&i.OptionalBytes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const selectByRequiredInt = `-- name: SelectByRequiredInt :many
+SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes FROM sqlce2etest.type_tests WHERE required_int = ?
+`
+
+func (q *Queries) SelectByRequiredInt(ctx context.Context, requiredInt int64) ([]Sqlce2etestTypeTest, error) {
+	rows, err := q.db.QueryContext(ctx, selectByRequiredInt, requiredInt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Sqlce2etestTypeTest{}
+	for rows.Next() {
+		var i Sqlce2etestTypeTest
+		if err := rows.Scan(
+			&i.RequiredInt,
+			&i.OptionalInt,
+			&i.RequiredString,
+			&i.OptionalString,
+			&i.RequiredBool,
+			&i.OptionalBool,
+			&i.RequiredFloat,
+			&i.OptionalFloat,
+			&i.RequiredNumeric,
+			&i.OptionalNumeric,
+			&i.RequiredTimestamp,
+			&i.OptionalTimestamp,
+			&i.RequiredDate,
+			&i.OptionalDate,
+			&i.RequiredDatetime,
+			&i.OptionalDatetime,
+			&i.RequiredTime,
+			&i.OptionalTime,
+			&i.RequiredBytes,
+			&i.OptionalBytes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const selectByRequiredNumeric = `-- name: SelectByRequiredNumeric :many
+SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes FROM sqlce2etest.type_tests WHERE required_numeric = ?
+`
+
+func (q *Queries) SelectByRequiredNumeric(ctx context.Context, requiredNumeric string) ([]Sqlce2etestTypeTest, error) {
+	rows, err := q.db.QueryContext(ctx, selectByRequiredNumeric, requiredNumeric)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Sqlce2etestTypeTest{}
+	for rows.Next() {
+		var i Sqlce2etestTypeTest
+		if err := rows.Scan(
+			&i.RequiredInt,
+			&i.OptionalInt,
+			&i.RequiredString,
+			&i.OptionalString,
+			&i.RequiredBool,
+			&i.OptionalBool,
+			&i.RequiredFloat,
+			&i.OptionalFloat,
+			&i.RequiredNumeric,
+			&i.OptionalNumeric,
+			&i.RequiredTimestamp,
+			&i.OptionalTimestamp,
+			&i.RequiredDate,
+			&i.OptionalDate,
+			&i.RequiredDatetime,
+			&i.OptionalDatetime,
+			&i.RequiredTime,
+			&i.OptionalTime,
+			&i.RequiredBytes,
+			&i.OptionalBytes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const selectByRequiredString = `-- name: SelectByRequiredString :many
+SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes FROM sqlce2etest.type_tests WHERE required_string = ?
+`
+
+func (q *Queries) SelectByRequiredString(ctx context.Context, requiredString string) ([]Sqlce2etestTypeTest, error) {
+	rows, err := q.db.QueryContext(ctx, selectByRequiredString, requiredString)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Sqlce2etestTypeTest{}
+	for rows.Next() {
+		var i Sqlce2etestTypeTest
+		if err := rows.Scan(
+			&i.RequiredInt,
+			&i.OptionalInt,
+			&i.RequiredString,
+			&i.OptionalString,
+			&i.RequiredBool,
+			&i.OptionalBool,
+			&i.RequiredFloat,
+			&i.OptionalFloat,
+			&i.RequiredNumeric,
+			&i.OptionalNumeric,
+			&i.RequiredTimestamp,
+			&i.OptionalTimestamp,
+			&i.RequiredDate,
+			&i.OptionalDate,
+			&i.RequiredDatetime,
+			&i.OptionalDatetime,
+			&i.RequiredTime,
+			&i.OptionalTime,
+			&i.RequiredBytes,
+			&i.OptionalBytes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const selectByRequiredTimestamp = `-- name: SelectByRequiredTimestamp :many
+SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes FROM sqlce2etest.type_tests WHERE required_timestamp = ?
+`
+
+func (q *Queries) SelectByRequiredTimestamp(ctx context.Context, requiredTimestamp time.Time) ([]Sqlce2etestTypeTest, error) {
+	rows, err := q.db.QueryContext(ctx, selectByRequiredTimestamp, requiredTimestamp)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Sqlce2etestTypeTest{}
+	for rows.Next() {
+		var i Sqlce2etestTypeTest
+		if err := rows.Scan(
+			&i.RequiredInt,
+			&i.OptionalInt,
+			&i.RequiredString,
+			&i.OptionalString,
+			&i.RequiredBool,
+			&i.OptionalBool,
+			&i.RequiredFloat,
+			&i.OptionalFloat,
+			&i.RequiredNumeric,
+			&i.OptionalNumeric,
+			&i.RequiredTimestamp,
+			&i.OptionalTimestamp,
+			&i.RequiredDate,
+			&i.OptionalDate,
+			&i.RequiredDatetime,
+			&i.OptionalDatetime,
+			&i.RequiredTime,
+			&i.OptionalTime,
+			&i.RequiredBytes,
+			&i.OptionalBytes,
 		); err != nil {
 			return nil, err
 		}
