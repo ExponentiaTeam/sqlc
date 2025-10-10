@@ -1,12 +1,18 @@
 # BigQuery Driver Limitations and Workarounds
 
-This document describes known limitations of the `viant/bigquery` driver and how sqlc works around them.
+> **⚠️ IMPORTANT**: The original `viant/bigquery` driver has critical bugs. **Use the production-ready fork instead**: `github.com/exponentiateam/bigquery@v1.0.0-fork.rc1.1`
+>
+> See [DRIVER_CONFIGURATION.md](DRIVER_CONFIGURATION.md) for setup instructions.
+
+This document describes known limitations of the original `viant/bigquery` driver and how sqlc works around them. Most issues are **fixed in the fork**.
 
 ## 1. driver.Valuer Interface Not Respected
 
-### The Problem
+**Status**: ✅ **FIXED in `exponentiateam/bigquery@v1.0.0-fork.rc1.1`**
 
-The `viant/bigquery` driver does not respect Go's `driver.Valuer` interface when processing query parameters. This means that standard `sql.Null*` types (like `sql.NullBool`, `sql.NullInt64`, etc.) cannot be passed directly as query parameters, even though they implement `driver.Valuer`.
+### The Problem (Original viant/bigquery)
+
+The original `viant/bigquery` driver does not respect Go's `driver.Valuer` interface when processing query parameters. This means that standard `sql.Null*` types (like `sql.NullBool`, `sql.NullInt64`, etc.) cannot be passed directly as query parameters, even though they implement `driver.Valuer`.
 
 **Error message:**
 ```
@@ -167,21 +173,54 @@ SELECT * FROM users WHERE email = ? AND deleted_at IS NULL;
 SELECT * FROM users WHERE deleted_at = ?;  -- Can't pass NULL effectively
 ```
 
-## 4. Future Improvements
+## 4. Additional Fixed Issues in Fork
 
-### Potential Driver Fix
+The `exponentiateam/bigquery` fork fixes several additional critical issues beyond `driver.Valuer`:
 
-The ideal solution would be for the `viant/bigquery` driver to properly implement the `driver.Valuer` interface contract. An issue has been filed with the driver maintainers.
+### ARRAY<INT64> Type Mismatch ✅ FIXED
 
-### Alternative Drivers
+**Original Issue**: Driver returned `[]int` instead of `[]int64`, causing scan errors:
+```
+sql: Scan error: unsupported Scan, storing driver.Value type []int into type *[]int64
+```
 
-If `driver.Valuer` support is critical for your use case, consider:
-- Using BigQuery's native Go client library directly (not database/sql)
-- Contributing a fix to the viant/bigquery driver
-- Exploring alternative database/sql drivers for BigQuery
+**Fix**: Fork correctly returns `[]int64` for ARRAY<INT64> columns.
+
+### NUMERIC Parameter Formatting ✅ FIXED
+
+**Original Issue**: `*big.Rat.String()` returns fraction notation ("1000/1"), BigQuery expects decimal ("1000.00"):
+```
+googleapi: Error 400: Invalid BIGNUMERIC value: 1000/1
+```
+
+**Fix**: Fork implements proper `driver.Valuer` for `*big.Rat` with decimal formatting.
+
+### Civil Time Support ✅ FIXED
+
+**Original Issue**: No support for timezone-agnostic temporal types (DATE, TIME, DATETIME).
+
+**Fix**: Fork supports `cloud.google.com/go/civil` types:
+- DATE → `civil.Date`
+- TIME → `civil.Time`
+- DATETIME → `civil.DateTime`
+
+See [VIANT_DRIVER_BUGS.md](/Users/alfonso/exponentia/sqlc/VIANT_DRIVER_BUGS.md) for detailed bug descriptions.
+
+## 5. Migration to Fork
+
+**Strongly Recommended**: Migrate to the production-ready fork.
+
+See [DRIVER_CONFIGURATION.md](DRIVER_CONFIGURATION.md) for:
+- Installation instructions
+- Migration guide
+- Complete type mapping reference
+- Usage examples
 
 ## References
 
+- **Production-Ready Fork**: https://github.com/exponentiateam/bigquery
+- **Configuration Guide**: [DRIVER_CONFIGURATION.md](DRIVER_CONFIGURATION.md)
+- **Bug Report**: [VIANT_DRIVER_BUGS.md](/Users/alfonso/exponentia/sqlc/VIANT_DRIVER_BUGS.md)
 - [Go database/sql driver.Valuer documentation](https://pkg.go.dev/database/sql/driver#Valuer)
-- [viant/bigquery driver](https://github.com/viant/bigquery)
+- [Original viant/bigquery driver](https://github.com/viant/bigquery)
 - [BigQuery data types](https://cloud.google.com/bigquery/docs/reference/standard-sql/data-types)

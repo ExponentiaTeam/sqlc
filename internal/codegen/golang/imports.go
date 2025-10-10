@@ -155,6 +155,16 @@ var stdlibTypes = map[string]string{
 	"*big.Rat":         "math/big",
 }
 
+// civilTypes maps civil time types to their import path
+var civilTypes = map[string]struct{}{
+	"civil.Date":     {},
+	"*civil.Date":    {},
+	"civil.Time":     {},
+	"*civil.Time":    {},
+	"civil.DateTime": {},
+	"*civil.DateTime": {},
+}
+
 var pqtypeTypes = map[string]struct{}{
 	"pqtype.CIDR":           {},
 	"pqtype.Inet":           {},
@@ -201,6 +211,14 @@ func buildImports(options *opts.Options, engine string, queries []Query, uses fu
 	for typeName := range pqtypeTypes {
 		if uses(typeName) {
 			pkg[ImportSpec{Path: "github.com/sqlc-dev/pqtype"}] = struct{}{}
+			break
+		}
+	}
+
+	// Check for civil time types (used by BigQuery)
+	for typeName := range civilTypes {
+		if uses(typeName) {
+			pkg[ImportSpec{Path: "cloud.google.com/go/civil"}] = struct{}{}
 			break
 		}
 	}
