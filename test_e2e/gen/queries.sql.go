@@ -15,8 +15,24 @@ INSERT INTO sqlce2etest.orders (id, user_id, product_id, quantity, total_price, 
 VALUES (?, ?, ?, ?, ?, ?)
 `
 
-func (q *Queries) CreateOrder(ctx context.Context) error {
-	_, err := q.db.ExecContext(ctx, createOrder)
+type CreateOrderParams struct {
+	ID         sql.NullInt64  `json:"id"`
+	UserID     sql.NullInt64  `json:"user_id"`
+	ProductID  sql.NullInt64  `json:"product_id"`
+	Quantity   sql.NullInt64  `json:"quantity"`
+	TotalPrice sql.NullString `json:"total_price"`
+	Status     sql.NullString `json:"status"`
+}
+
+func (q *Queries) CreateOrder(ctx context.Context, arg CreateOrderParams) error {
+	_, err := q.db.ExecContext(ctx, createOrder,
+		arg.ID,
+		arg.UserID,
+		arg.ProductID,
+		arg.Quantity,
+		arg.TotalPrice,
+		arg.Status,
+	)
 	return err
 }
 
@@ -25,8 +41,26 @@ INSERT INTO sqlce2etest.products (id, name, description, price, stock_quantity, 
 VALUES (?, ?, ?, ?, ?, ?, ?)
 `
 
-func (q *Queries) CreateProduct(ctx context.Context) error {
-	_, err := q.db.ExecContext(ctx, createProduct)
+type CreateProductParams struct {
+	ID            sql.NullInt64  `json:"id"`
+	Name          sql.NullString `json:"name"`
+	Description   sql.NullString `json:"description"`
+	Price         sql.NullString `json:"price"`
+	StockQuantity sql.NullInt64  `json:"stock_quantity"`
+	Category      sql.NullString `json:"category"`
+	IsActive      sql.NullBool   `json:"is_active"`
+}
+
+func (q *Queries) CreateProduct(ctx context.Context, arg CreateProductParams) error {
+	_, err := q.db.ExecContext(ctx, createProduct,
+		arg.ID,
+		arg.Name,
+		arg.Description,
+		arg.Price,
+		arg.StockQuantity,
+		arg.Category,
+		arg.IsActive,
+	)
 	return err
 }
 
@@ -35,8 +69,20 @@ INSERT INTO sqlce2etest.users (id, username, email, is_active)
 VALUES (?, ?, ?, ?)
 `
 
-func (q *Queries) CreateUser(ctx context.Context) error {
-	_, err := q.db.ExecContext(ctx, createUser)
+type CreateUserParams struct {
+	ID       sql.NullInt64  `json:"id"`
+	Username sql.NullString `json:"username"`
+	Email    sql.NullString `json:"email"`
+	IsActive sql.NullBool   `json:"is_active"`
+}
+
+func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) error {
+	_, err := q.db.ExecContext(ctx, createUser,
+		arg.ID,
+		arg.Username,
+		arg.Email,
+		arg.IsActive,
+	)
 	return err
 }
 

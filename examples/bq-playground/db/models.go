@@ -6,9 +6,10 @@ package db
 
 import (
 	"database/sql"
+	"time"
 )
 
-type INFORMATIONSCHEMACOLUMNS struct {
+type INFORMATIONSCHEMACOLUMN struct {
 	TableCatalog              sql.NullString `json:"table_catalog"`
 	TableSchema               sql.NullString `json:"table_schema"`
 	TableName                 sql.NullString `json:"table_name"`
@@ -26,7 +27,7 @@ type INFORMATIONSCHEMACOLUMNS struct {
 	ClusteringOrdinalPosition sql.NullInt64  `json:"clustering_ordinal_position"`
 }
 
-type INFORMATIONSCHEMAROUTINES struct {
+type INFORMATIONSCHEMAROUTINE struct {
 	SpecificCatalog   sql.NullString `json:"specific_catalog"`
 	SpecificSchema    sql.NullString `json:"specific_schema"`
 	SpecificName      sql.NullString `json:"specific_name"`
@@ -44,7 +45,7 @@ type INFORMATIONSCHEMAROUTINES struct {
 	LastAltered       sql.NullTime   `json:"last_altered"`
 }
 
-type INFORMATIONSCHEMASCHEMATA struct {
+type INFORMATIONSCHEMASCHEMATUM struct {
 	CatalogName      sql.NullString `json:"catalog_name"`
 	SchemaName       sql.NullString `json:"schema_name"`
 	SchemaOwner      sql.NullString `json:"schema_owner"`
@@ -52,16 +53,7 @@ type INFORMATIONSCHEMASCHEMATA struct {
 	LastModifiedTime sql.NullTime   `json:"last_modified_time"`
 }
 
-type INFORMATIONSCHEMATABLEOPTIONS struct {
-	TableCatalog sql.NullString `json:"table_catalog"`
-	TableSchema  sql.NullString `json:"table_schema"`
-	TableName    sql.NullString `json:"table_name"`
-	OptionName   sql.NullString `json:"option_name"`
-	OptionType   sql.NullString `json:"option_type"`
-	OptionValue  sql.NullString `json:"option_value"`
-}
-
-type INFORMATIONSCHEMATABLES struct {
+type INFORMATIONSCHEMATABLE struct {
 	TableCatalog     sql.NullString `json:"table_catalog"`
 	TableSchema      sql.NullString `json:"table_schema"`
 	TableName        sql.NullString `json:"table_name"`
@@ -71,32 +63,41 @@ type INFORMATIONSCHEMATABLES struct {
 	CreationTime     sql.NullTime   `json:"creation_time"`
 }
 
-type Sqlce2etestOrders struct {
-	ID         sql.NullInt64  `json:"id"`
-	UserID     sql.NullInt64  `json:"user_id"`
-	ProductID  sql.NullInt64  `json:"product_id"`
-	Quantity   sql.NullInt64  `json:"quantity"`
-	TotalPrice sql.NullString `json:"total_price"`
-	Status     sql.NullString `json:"status"`
-	CreatedAt  sql.NullTime   `json:"created_at"`
+type INFORMATIONSCHEMATABLEOPTION struct {
+	TableCatalog sql.NullString `json:"table_catalog"`
+	TableSchema  sql.NullString `json:"table_schema"`
+	TableName    sql.NullString `json:"table_name"`
+	OptionName   sql.NullString `json:"option_name"`
+	OptionType   sql.NullString `json:"option_type"`
+	OptionValue  sql.NullString `json:"option_value"`
 }
 
-type Sqlce2etestProducts struct {
-	ID            sql.NullInt64  `json:"id"`
-	Name          sql.NullString `json:"name"`
+type Sqlce2etestOrder struct {
+	ID         int64     `json:"id"`
+	UserID     int64     `json:"user_id"`
+	ProductID  int64     `json:"product_id"`
+	Quantity   int64     `json:"quantity"`
+	TotalPrice string    `json:"total_price"`
+	Status     string    `json:"status"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
+type Sqlce2etestProduct struct {
+	ID            int64          `json:"id"`
+	Name          string         `json:"name"`
 	Description   sql.NullString `json:"description"`
-	Price         sql.NullString `json:"price"`
-	StockQuantity sql.NullInt64  `json:"stock_quantity"`
-	Category      sql.NullString `json:"category"`
-	IsActive      sql.NullBool   `json:"is_active"`
-	CreatedAt     sql.NullTime   `json:"created_at"`
-	UpdatedAt     sql.NullTime   `json:"updated_at"`
+	Price         string         `json:"price"`
+	StockQuantity int64          `json:"stock_quantity"`
+	Category      string         `json:"category"`
+	IsActive      bool           `json:"is_active"`
+	CreatedAt     time.Time      `json:"created_at"`
+	UpdatedAt     time.Time      `json:"updated_at"`
 }
 
-type Sqlce2etestUsers struct {
-	ID        sql.NullInt64  `json:"id"`
-	Username  sql.NullString `json:"username"`
-	Email     sql.NullString `json:"email"`
-	CreatedAt sql.NullTime   `json:"created_at"`
-	IsActive  sql.NullBool   `json:"is_active"`
+type Sqlce2etestUser struct {
+	ID        int64     `json:"id"`
+	Username  string    `json:"username"`
+	Email     string    `json:"email"`
+	CreatedAt time.Time `json:"created_at"`
+	IsActive  bool      `json:"is_active"`
 }

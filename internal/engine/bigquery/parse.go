@@ -522,6 +522,16 @@ func convertCreateTableStatement(node *zetasqlast.CreateTableStatementNode) (ast
 							}
 						}
 					}
+
+					// Parse column constraints (NOT NULL, etc.)
+					if attrs := colSchema.Attributes(); attrs != nil {
+						for _, attr := range attrs.Values() {
+							if _, ok := attr.(*zetasqlast.NotNullColumnAttributeNode); ok {
+								// Set NOT NULL flag directly on ColumnDef
+								columnDef.IsNotNull = true
+							}
+						}
+					}
 				}
 
 				stmt.Cols = append(stmt.Cols, columnDef)

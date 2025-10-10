@@ -8,6 +8,7 @@ package db
 import (
 	"context"
 	"database/sql"
+	"time"
 )
 
 const createOrder = `-- name: CreateOrder :exec
@@ -15,8 +16,24 @@ INSERT INTO sqlce2etest.orders (id, user_id, product_id, quantity, total_price, 
 VALUES (?, ?, ?, ?, ?, ?)
 `
 
-func (q *Queries) CreateOrder(ctx context.Context) error {
-	_, err := q.db.ExecContext(ctx, createOrder)
+type CreateOrderParams struct {
+	ID         int64  `json:"id"`
+	UserID     int64  `json:"user_id"`
+	ProductID  int64  `json:"product_id"`
+	Quantity   int64  `json:"quantity"`
+	TotalPrice string `json:"total_price"`
+	Status     string `json:"status"`
+}
+
+func (q *Queries) CreateOrder(ctx context.Context, arg CreateOrderParams) error {
+	_, err := q.db.ExecContext(ctx, createOrder,
+		arg.ID,
+		arg.UserID,
+		arg.ProductID,
+		arg.Quantity,
+		arg.TotalPrice,
+		arg.Status,
+	)
 	return err
 }
 
@@ -25,8 +42,26 @@ INSERT INTO sqlce2etest.products (id, name, description, price, stock_quantity, 
 VALUES (?, ?, ?, ?, ?, ?, ?)
 `
 
-func (q *Queries) CreateProduct(ctx context.Context) error {
-	_, err := q.db.ExecContext(ctx, createProduct)
+type CreateProductParams struct {
+	ID            int64          `json:"id"`
+	Name          string         `json:"name"`
+	Description   sql.NullString `json:"description"`
+	Price         string         `json:"price"`
+	StockQuantity int64          `json:"stock_quantity"`
+	Category      string         `json:"category"`
+	IsActive      bool           `json:"is_active"`
+}
+
+func (q *Queries) CreateProduct(ctx context.Context, arg CreateProductParams) error {
+	_, err := q.db.ExecContext(ctx, createProduct,
+		arg.ID,
+		arg.Name,
+		arg.Description,
+		arg.Price,
+		arg.StockQuantity,
+		arg.Category,
+		arg.IsActive,
+	)
 	return err
 }
 
@@ -35,8 +70,20 @@ INSERT INTO sqlce2etest.users (id, username, email, is_active)
 VALUES (?, ?, ?, ?)
 `
 
-func (q *Queries) CreateUser(ctx context.Context) error {
-	_, err := q.db.ExecContext(ctx, createUser)
+type CreateUserParams struct {
+	ID       int64  `json:"id"`
+	Username string `json:"username"`
+	Email    string `json:"email"`
+	IsActive bool   `json:"is_active"`
+}
+
+func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) error {
+	_, err := q.db.ExecContext(ctx, createUser,
+		arg.ID,
+		arg.Username,
+		arg.Email,
+		arg.IsActive,
+	)
 	return err
 }
 
@@ -44,7 +91,7 @@ const deleteProduct = `-- name: DeleteProduct :exec
 DELETE FROM sqlce2etest.products WHERE id = ?
 `
 
-func (q *Queries) DeleteProduct(ctx context.Context, id sql.NullInt64) error {
+func (q *Queries) DeleteProduct(ctx context.Context, id int64) error {
 	_, err := q.db.ExecContext(ctx, deleteProduct, id)
 	return err
 }
@@ -53,7 +100,7 @@ const deleteUser = `-- name: DeleteUser :exec
 DELETE FROM sqlce2etest.users WHERE id = ?
 `
 
-func (q *Queries) DeleteUser(ctx context.Context, id sql.NullInt64) error {
+func (q *Queries) DeleteUser(ctx context.Context, id int64) error {
 	_, err := q.db.ExecContext(ctx, deleteUser, id)
 	return err
 }
@@ -62,9 +109,9 @@ const getOrder = `-- name: GetOrder :one
 SELECT id, user_id, product_id, quantity, total_price, status, created_at FROM sqlce2etest.orders WHERE id = ?
 `
 
-func (q *Queries) GetOrder(ctx context.Context, id sql.NullInt64) (Sqlce2etestOrders, error) {
+func (q *Queries) GetOrder(ctx context.Context, id int64) (Sqlce2etestOrder, error) {
 	row := q.db.QueryRowContext(ctx, getOrder, id)
-	var i Sqlce2etestOrders
+	var i Sqlce2etestOrder
 	err := row.Scan(
 		&i.ID,
 		&i.UserID,
@@ -81,9 +128,9 @@ const getProduct = `-- name: GetProduct :one
 SELECT id, name, description, price, stock_quantity, category, is_active, created_at, updated_at FROM sqlce2etest.products WHERE id = ?
 `
 
-func (q *Queries) GetProduct(ctx context.Context, id sql.NullInt64) (Sqlce2etestProducts, error) {
+func (q *Queries) GetProduct(ctx context.Context, id int64) (Sqlce2etestProduct, error) {
 	row := q.db.QueryRowContext(ctx, getProduct, id)
-	var i Sqlce2etestProducts
+	var i Sqlce2etestProduct
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
@@ -102,9 +149,9 @@ const getUser = `-- name: GetUser :one
 SELECT id, username, email, created_at, is_active FROM sqlce2etest.users WHERE id = ?
 `
 
-func (q *Queries) GetUser(ctx context.Context, id sql.NullInt64) (Sqlce2etestUsers, error) {
+func (q *Queries) GetUser(ctx context.Context, id int64) (Sqlce2etestUser, error) {
 	row := q.db.QueryRowContext(ctx, getUser, id)
-	var i Sqlce2etestUsers
+	var i Sqlce2etestUser
 	err := row.Scan(
 		&i.ID,
 		&i.Username,
@@ -123,19 +170,19 @@ ORDER BY name ASC
 `
 
 type ListProductsRow struct {
-	ID            sql.NullInt64  `json:"id"`
-	Name          sql.NullString `json:"name"`
-	Price         sql.NullString `json:"price"`
-	StockQuantity sql.NullInt64  `json:"stock_quantity"`
+	ID            int64  `json:"id"`
+	Name          string `json:"name"`
+	Price         string `json:"price"`
+	StockQuantity int64  `json:"stock_quantity"`
 }
 
-func (q *Queries) ListProducts(ctx context.Context, category sql.NullString) ([]ListProductsRow, error) {
+func (q *Queries) ListProducts(ctx context.Context, category string) ([]ListProductsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listProducts, category)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListProductsRow
+	items := []ListProductsRow{}
 	for rows.Next() {
 		var i ListProductsRow
 		if err := rows.Scan(
@@ -165,16 +212,16 @@ ORDER BY price ASC
 `
 
 type ListProductsByPriceRangeParams struct {
-	Price   sql.NullString `json:"price"`
-	Price_2 sql.NullString `json:"price_2"`
+	Price   string `json:"price"`
+	Price_2 string `json:"price_2"`
 }
 
 type ListProductsByPriceRangeRow struct {
-	ID          sql.NullInt64  `json:"id"`
-	Name        sql.NullString `json:"name"`
+	ID          int64          `json:"id"`
+	Name        string         `json:"name"`
 	Description sql.NullString `json:"description"`
-	Price       sql.NullString `json:"price"`
-	Category    sql.NullString `json:"category"`
+	Price       string         `json:"price"`
+	Category    string         `json:"category"`
 }
 
 func (q *Queries) ListProductsByPriceRange(ctx context.Context, arg ListProductsByPriceRangeParams) ([]ListProductsByPriceRangeRow, error) {
@@ -183,7 +230,7 @@ func (q *Queries) ListProductsByPriceRange(ctx context.Context, arg ListProducts
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListProductsByPriceRangeRow
+	items := []ListProductsByPriceRangeRow{}
 	for rows.Next() {
 		var i ListProductsByPriceRangeRow
 		if err := rows.Scan(
@@ -216,22 +263,22 @@ ORDER BY o.created_at DESC
 `
 
 type ListUserOrdersRow struct {
-	ID           sql.NullInt64  `json:"id"`
-	Quantity     sql.NullInt64  `json:"quantity"`
-	TotalPrice   sql.NullString `json:"total_price"`
-	Status       sql.NullString `json:"status"`
-	CreatedAt    sql.NullTime   `json:"created_at"`
-	ProductName  sql.NullString `json:"product_name"`
-	ProductPrice sql.NullString `json:"product_price"`
+	ID           int64     `json:"id"`
+	Quantity     int64     `json:"quantity"`
+	TotalPrice   string    `json:"total_price"`
+	Status       string    `json:"status"`
+	CreatedAt    time.Time `json:"created_at"`
+	ProductName  string    `json:"product_name"`
+	ProductPrice string    `json:"product_price"`
 }
 
-func (q *Queries) ListUserOrders(ctx context.Context, userID sql.NullInt64) ([]ListUserOrdersRow, error) {
+func (q *Queries) ListUserOrders(ctx context.Context, userID int64) ([]ListUserOrdersRow, error) {
 	rows, err := q.db.QueryContext(ctx, listUserOrders, userID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListUserOrdersRow
+	items := []ListUserOrdersRow{}
 	for rows.Next() {
 		var i ListUserOrdersRow
 		if err := rows.Scan(
@@ -269,9 +316,9 @@ type ListUsersParams struct {
 }
 
 type ListUsersRow struct {
-	ID       sql.NullInt64  `json:"id"`
-	Username sql.NullString `json:"username"`
-	Email    sql.NullString `json:"email"`
+	ID       int64  `json:"id"`
+	Username string `json:"username"`
+	Email    string `json:"email"`
 }
 
 func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUsersRow, error) {
@@ -280,7 +327,7 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUse
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListUsersRow
+	items := []ListUsersRow{}
 	for rows.Next() {
 		var i ListUsersRow
 		if err := rows.Scan(&i.ID, &i.Username, &i.Email); err != nil {
@@ -297,6 +344,193 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUse
 	return items, nil
 }
 
+const selectActiveUsers = `-- name: SelectActiveUsers :many
+SELECT id, username, email, created_at, is_active FROM sqlce2etest.users WHERE is_active = TRUE
+`
+
+func (q *Queries) SelectActiveUsers(ctx context.Context) ([]Sqlce2etestUser, error) {
+	rows, err := q.db.QueryContext(ctx, selectActiveUsers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Sqlce2etestUser{}
+	for rows.Next() {
+		var i Sqlce2etestUser
+		if err := rows.Scan(
+			&i.ID,
+			&i.Username,
+			&i.Email,
+			&i.CreatedAt,
+			&i.IsActive,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const selectAlice = `-- name: SelectAlice :one
+SELECT id, username, email, created_at, is_active FROM sqlce2etest.users WHERE username = 'alice'
+`
+
+func (q *Queries) SelectAlice(ctx context.Context) (Sqlce2etestUser, error) {
+	row := q.db.QueryRowContext(ctx, selectAlice)
+	var i Sqlce2etestUser
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.Email,
+		&i.CreatedAt,
+		&i.IsActive,
+	)
+	return i, err
+}
+
+const selectBob = `-- name: SelectBob :one
+SELECT id, username, email, created_at, is_active FROM sqlce2etest.users WHERE username = 'bob'
+`
+
+func (q *Queries) SelectBob(ctx context.Context) (Sqlce2etestUser, error) {
+	row := q.db.QueryRowContext(ctx, selectBob)
+	var i Sqlce2etestUser
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.Email,
+		&i.CreatedAt,
+		&i.IsActive,
+	)
+	return i, err
+}
+
+const selectByActivity = `-- name: SelectByActivity :many
+SELECT id, username, email, created_at, is_active FROM sqlce2etest.users WHERE is_active =  ?
+`
+
+func (q *Queries) SelectByActivity(ctx context.Context, isActive bool) ([]Sqlce2etestUser, error) {
+	rows, err := q.db.QueryContext(ctx, selectByActivity, isActive)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Sqlce2etestUser{}
+	for rows.Next() {
+		var i Sqlce2etestUser
+		if err := rows.Scan(
+			&i.ID,
+			&i.Username,
+			&i.Email,
+			&i.CreatedAt,
+			&i.IsActive,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const selectInactiveUsers = `-- name: SelectInactiveUsers :many
+SELECT id, username, email, created_at, is_active FROM sqlce2etest.users WHERE is_active = FALSE
+`
+
+func (q *Queries) SelectInactiveUsers(ctx context.Context) ([]Sqlce2etestUser, error) {
+	rows, err := q.db.QueryContext(ctx, selectInactiveUsers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Sqlce2etestUser{}
+	for rows.Next() {
+		var i Sqlce2etestUser
+		if err := rows.Scan(
+			&i.ID,
+			&i.Username,
+			&i.Email,
+			&i.CreatedAt,
+			&i.IsActive,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const selectProductsByIsActive = `-- name: SelectProductsByIsActive :many
+SELECT id, name, description, price, stock_quantity, category, is_active, created_at, updated_at FROM sqlce2etest.products WHERE is_active =  ?
+`
+
+func (q *Queries) SelectProductsByIsActive(ctx context.Context, isActive bool) ([]Sqlce2etestProduct, error) {
+	rows, err := q.db.QueryContext(ctx, selectProductsByIsActive, isActive)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Sqlce2etestProduct{}
+	for rows.Next() {
+		var i Sqlce2etestProduct
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Description,
+			&i.Price,
+			&i.StockQuantity,
+			&i.Category,
+			&i.IsActive,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const testOne = `-- name: TestOne :one
+SELECT id, username, email, created_at, is_active FROM sqlce2etest.users LIMIT 1
+`
+
+func (q *Queries) TestOne(ctx context.Context) (Sqlce2etestUser, error) {
+	row := q.db.QueryRowContext(ctx, testOne)
+	var i Sqlce2etestUser
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.Email,
+		&i.CreatedAt,
+		&i.IsActive,
+	)
+	return i, err
+}
+
 const updateProductStock = `-- name: UpdateProductStock :exec
 UPDATE sqlce2etest.products
 SET stock_quantity = ?, updated_at = CURRENT_TIMESTAMP()
@@ -304,8 +538,8 @@ WHERE id = ?
 `
 
 type UpdateProductStockParams struct {
-	StockQuantity sql.NullInt64 `json:"stock_quantity"`
-	ID            sql.NullInt64 `json:"id"`
+	StockQuantity int64 `json:"stock_quantity"`
+	ID            int64 `json:"id"`
 }
 
 func (q *Queries) UpdateProductStock(ctx context.Context, arg UpdateProductStockParams) error {
@@ -320,9 +554,9 @@ WHERE id = ?
 `
 
 type UpdateUserParams struct {
-	Username sql.NullString `json:"username"`
-	Email    sql.NullString `json:"email"`
-	ID       sql.NullInt64  `json:"id"`
+	Username string `json:"username"`
+	Email    string `json:"email"`
+	ID       int64  `json:"id"`
 }
 
 func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) error {
