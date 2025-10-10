@@ -22,9 +22,9 @@ func TestInsertParameterStructure(t *testing.T) {
 	}
 
 	// Check the structure
-	insertStmt, ok := stmts[0].Raw.(*ast.InsertStmt)
+	insertStmt, ok := stmts[0].Raw.Stmt.(*ast.InsertStmt)
 	if !ok {
-		t.Fatalf("expected InsertStmt, got %T", stmts[0].Raw)
+		t.Fatalf("expected InsertStmt, got %T", stmts[0].Raw.Stmt)
 	}
 
 	t.Logf("InsertStmt.Relation: %+v", insertStmt.Relation)

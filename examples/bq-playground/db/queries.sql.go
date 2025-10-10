@@ -8,6 +8,7 @@ package db
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"time"
 )
 
@@ -125,7 +126,7 @@ func (q *Queries) GetOrder(ctx context.Context, id int64) (Sqlce2etestOrder, err
 }
 
 const getProduct = `-- name: GetProduct :one
-SELECT id, name, description, price, stock_quantity, category, is_active, created_at, updated_at FROM sqlce2etest.products WHERE id = ?
+SELECT id, name, description, price, stock_quantity, category, is_active, created_at, updated_at, tags, related_product_ids, specifications FROM sqlce2etest.products WHERE id = ?
 `
 
 func (q *Queries) GetProduct(ctx context.Context, id int64) (Sqlce2etestProduct, error) {
@@ -141,6 +142,59 @@ func (q *Queries) GetProduct(ctx context.Context, id int64) (Sqlce2etestProduct,
 		&i.IsActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Tags,
+		&i.RelatedProductIds,
+		&i.Specifications,
+	)
+	return i, err
+}
+
+const getProductJSON = `-- name: GetProductJSON :one
+SELECT id, name, specifications
+FROM sqlce2etest.products
+WHERE id = ?
+`
+
+type GetProductJSONRow struct {
+	ID             int64           `json:"id"`
+	Name           string          `json:"name"`
+	Specifications json.RawMessage `json:"specifications"`
+}
+
+func (q *Queries) GetProductJSON(ctx context.Context, id int64) (GetProductJSONRow, error) {
+	row := q.db.QueryRowContext(ctx, getProductJSON, id)
+	var i GetProductJSONRow
+	err := row.Scan(&i.ID, &i.Name, &i.Specifications)
+	return i, err
+}
+
+const getProductWithArraysAndJSON = `-- name: GetProductWithArraysAndJSON :one
+SELECT id, name, description, price, tags, related_product_ids, specifications
+FROM sqlce2etest.products
+WHERE id = ?
+`
+
+type GetProductWithArraysAndJSONRow struct {
+	ID                int64           `json:"id"`
+	Name              string          `json:"name"`
+	Description       sql.NullString  `json:"description"`
+	Price             string          `json:"price"`
+	Tags              interface{}     `json:"tags"`
+	RelatedProductIds interface{}     `json:"related_product_ids"`
+	Specifications    json.RawMessage `json:"specifications"`
+}
+
+func (q *Queries) GetProductWithArraysAndJSON(ctx context.Context, id int64) (GetProductWithArraysAndJSONRow, error) {
+	row := q.db.QueryRowContext(ctx, getProductWithArraysAndJSON, id)
+	var i GetProductWithArraysAndJSONRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.Price,
+		&i.Tags,
+		&i.RelatedProductIds,
+		&i.Specifications,
 	)
 	return i, err
 }
@@ -268,6 +322,48 @@ func (q *Queries) ListProducts(ctx context.Context, category string) ([]ListProd
 	return items, nil
 }
 
+const listProductsByMultipleTags = `-- name: ListProductsByMultipleTags :many
+SELECT id, name, price, tags
+FROM sqlce2etest.products
+WHERE tags IS NOT NULL
+ORDER BY name ASC
+`
+
+type ListProductsByMultipleTagsRow struct {
+	ID    int64       `json:"id"`
+	Name  string      `json:"name"`
+	Price string      `json:"price"`
+	Tags  interface{} `json:"tags"`
+}
+
+func (q *Queries) ListProductsByMultipleTags(ctx context.Context) ([]ListProductsByMultipleTagsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listProductsByMultipleTags)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListProductsByMultipleTagsRow{}
+	for rows.Next() {
+		var i ListProductsByMultipleTagsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Price,
+			&i.Tags,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listProductsByPriceRange = `-- name: ListProductsByPriceRange :many
 SELECT id, name, description, price, category
 FROM sqlce2etest.products
@@ -303,6 +399,94 @@ func (q *Queries) ListProductsByPriceRange(ctx context.Context, arg ListProducts
 			&i.Description,
 			&i.Price,
 			&i.Category,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProductsByTag = `-- name: ListProductsByTag :many
+SELECT id, name, price, tags
+FROM sqlce2etest.products
+WHERE ? IN UNNEST(tags)
+ORDER BY name ASC
+`
+
+type ListProductsByTagRow struct {
+	ID    int64       `json:"id"`
+	Name  string      `json:"name"`
+	Price string      `json:"price"`
+	Tags  interface{} `json:"tags"`
+}
+
+func (q *Queries) ListProductsByTag(ctx context.Context) ([]ListProductsByTagRow, error) {
+	rows, err := q.db.QueryContext(ctx, listProductsByTag)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListProductsByTagRow{}
+	for rows.Next() {
+		var i ListProductsByTagRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Price,
+			&i.Tags,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProductsWithRelated = `-- name: ListProductsWithRelated :many
+SELECT p1.id, p1.name, p1.related_product_ids,
+       ARRAY(
+         SELECT p2.name
+         FROM sqlce2etest.products p2
+         WHERE p2.id IN UNNEST(p1.related_product_ids)
+       ) as related_names
+FROM sqlce2etest.products p1
+WHERE p1.id = ?
+`
+
+type ListProductsWithRelatedRow struct {
+	ID                int64       `json:"id"`
+	Name              string      `json:"name"`
+	RelatedProductIds interface{} `json:"related_product_ids"`
+	RelatedNames      interface{} `json:"related_names"`
+}
+
+func (q *Queries) ListProductsWithRelated(ctx context.Context, id int64) ([]ListProductsWithRelatedRow, error) {
+	rows, err := q.db.QueryContext(ctx, listProductsWithRelated, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListProductsWithRelatedRow{}
+	for rows.Next() {
+		var i ListProductsWithRelatedRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.RelatedProductIds,
+			&i.RelatedNames,
 		); err != nil {
 			return nil, err
 		}
@@ -509,7 +693,7 @@ func (q *Queries) SelectByActivity(ctx context.Context, isActive bool) ([]Sqlce2
 }
 
 const selectByOptionalBool = `-- name: SelectByOptionalBool :many
-SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes FROM sqlce2etest.type_tests WHERE optional_bool = ?
+SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes, array_strings, array_ints, array_bools, array_floats, array_timestamps, array_dates, json_data, location FROM sqlce2etest.type_tests WHERE optional_bool = ?
 `
 
 func (q *Queries) SelectByOptionalBool(ctx context.Context, optionalBool sql.NullBool) ([]Sqlce2etestTypeTest, error) {
@@ -542,6 +726,14 @@ func (q *Queries) SelectByOptionalBool(ctx context.Context, optionalBool sql.Nul
 			&i.OptionalTime,
 			&i.RequiredBytes,
 			&i.OptionalBytes,
+			&i.ArrayStrings,
+			&i.ArrayInts,
+			&i.ArrayBools,
+			&i.ArrayFloats,
+			&i.ArrayTimestamps,
+			&i.ArrayDates,
+			&i.JsonData,
+			&i.Location,
 		); err != nil {
 			return nil, err
 		}
@@ -557,7 +749,7 @@ func (q *Queries) SelectByOptionalBool(ctx context.Context, optionalBool sql.Nul
 }
 
 const selectByOptionalFloat = `-- name: SelectByOptionalFloat :many
-SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes FROM sqlce2etest.type_tests WHERE optional_float = ?
+SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes, array_strings, array_ints, array_bools, array_floats, array_timestamps, array_dates, json_data, location FROM sqlce2etest.type_tests WHERE optional_float = ?
 `
 
 func (q *Queries) SelectByOptionalFloat(ctx context.Context, optionalFloat sql.NullFloat64) ([]Sqlce2etestTypeTest, error) {
@@ -590,6 +782,14 @@ func (q *Queries) SelectByOptionalFloat(ctx context.Context, optionalFloat sql.N
 			&i.OptionalTime,
 			&i.RequiredBytes,
 			&i.OptionalBytes,
+			&i.ArrayStrings,
+			&i.ArrayInts,
+			&i.ArrayBools,
+			&i.ArrayFloats,
+			&i.ArrayTimestamps,
+			&i.ArrayDates,
+			&i.JsonData,
+			&i.Location,
 		); err != nil {
 			return nil, err
 		}
@@ -605,7 +805,7 @@ func (q *Queries) SelectByOptionalFloat(ctx context.Context, optionalFloat sql.N
 }
 
 const selectByOptionalInt = `-- name: SelectByOptionalInt :many
-SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes FROM sqlce2etest.type_tests WHERE optional_int = ?
+SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes, array_strings, array_ints, array_bools, array_floats, array_timestamps, array_dates, json_data, location FROM sqlce2etest.type_tests WHERE optional_int = ?
 `
 
 func (q *Queries) SelectByOptionalInt(ctx context.Context, optionalInt sql.NullInt64) ([]Sqlce2etestTypeTest, error) {
@@ -638,6 +838,14 @@ func (q *Queries) SelectByOptionalInt(ctx context.Context, optionalInt sql.NullI
 			&i.OptionalTime,
 			&i.RequiredBytes,
 			&i.OptionalBytes,
+			&i.ArrayStrings,
+			&i.ArrayInts,
+			&i.ArrayBools,
+			&i.ArrayFloats,
+			&i.ArrayTimestamps,
+			&i.ArrayDates,
+			&i.JsonData,
+			&i.Location,
 		); err != nil {
 			return nil, err
 		}
@@ -653,7 +861,7 @@ func (q *Queries) SelectByOptionalInt(ctx context.Context, optionalInt sql.NullI
 }
 
 const selectByOptionalNumeric = `-- name: SelectByOptionalNumeric :many
-SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes FROM sqlce2etest.type_tests WHERE optional_numeric = ?
+SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes, array_strings, array_ints, array_bools, array_floats, array_timestamps, array_dates, json_data, location FROM sqlce2etest.type_tests WHERE optional_numeric = ?
 `
 
 func (q *Queries) SelectByOptionalNumeric(ctx context.Context, optionalNumeric sql.NullString) ([]Sqlce2etestTypeTest, error) {
@@ -686,6 +894,14 @@ func (q *Queries) SelectByOptionalNumeric(ctx context.Context, optionalNumeric s
 			&i.OptionalTime,
 			&i.RequiredBytes,
 			&i.OptionalBytes,
+			&i.ArrayStrings,
+			&i.ArrayInts,
+			&i.ArrayBools,
+			&i.ArrayFloats,
+			&i.ArrayTimestamps,
+			&i.ArrayDates,
+			&i.JsonData,
+			&i.Location,
 		); err != nil {
 			return nil, err
 		}
@@ -701,7 +917,7 @@ func (q *Queries) SelectByOptionalNumeric(ctx context.Context, optionalNumeric s
 }
 
 const selectByOptionalString = `-- name: SelectByOptionalString :many
-SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes FROM sqlce2etest.type_tests WHERE optional_string = ?
+SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes, array_strings, array_ints, array_bools, array_floats, array_timestamps, array_dates, json_data, location FROM sqlce2etest.type_tests WHERE optional_string = ?
 `
 
 func (q *Queries) SelectByOptionalString(ctx context.Context, optionalString sql.NullString) ([]Sqlce2etestTypeTest, error) {
@@ -734,6 +950,14 @@ func (q *Queries) SelectByOptionalString(ctx context.Context, optionalString sql
 			&i.OptionalTime,
 			&i.RequiredBytes,
 			&i.OptionalBytes,
+			&i.ArrayStrings,
+			&i.ArrayInts,
+			&i.ArrayBools,
+			&i.ArrayFloats,
+			&i.ArrayTimestamps,
+			&i.ArrayDates,
+			&i.JsonData,
+			&i.Location,
 		); err != nil {
 			return nil, err
 		}
@@ -749,7 +973,7 @@ func (q *Queries) SelectByOptionalString(ctx context.Context, optionalString sql
 }
 
 const selectByOptionalTimestamp = `-- name: SelectByOptionalTimestamp :many
-SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes FROM sqlce2etest.type_tests WHERE optional_timestamp = ?
+SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes, array_strings, array_ints, array_bools, array_floats, array_timestamps, array_dates, json_data, location FROM sqlce2etest.type_tests WHERE optional_timestamp = ?
 `
 
 func (q *Queries) SelectByOptionalTimestamp(ctx context.Context, optionalTimestamp sql.NullTime) ([]Sqlce2etestTypeTest, error) {
@@ -782,6 +1006,14 @@ func (q *Queries) SelectByOptionalTimestamp(ctx context.Context, optionalTimesta
 			&i.OptionalTime,
 			&i.RequiredBytes,
 			&i.OptionalBytes,
+			&i.ArrayStrings,
+			&i.ArrayInts,
+			&i.ArrayBools,
+			&i.ArrayFloats,
+			&i.ArrayTimestamps,
+			&i.ArrayDates,
+			&i.JsonData,
+			&i.Location,
 		); err != nil {
 			return nil, err
 		}
@@ -797,7 +1029,7 @@ func (q *Queries) SelectByOptionalTimestamp(ctx context.Context, optionalTimesta
 }
 
 const selectByRequiredBool = `-- name: SelectByRequiredBool :many
-SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes FROM sqlce2etest.type_tests WHERE required_bool = ?
+SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes, array_strings, array_ints, array_bools, array_floats, array_timestamps, array_dates, json_data, location FROM sqlce2etest.type_tests WHERE required_bool = ?
 `
 
 func (q *Queries) SelectByRequiredBool(ctx context.Context, requiredBool bool) ([]Sqlce2etestTypeTest, error) {
@@ -830,6 +1062,14 @@ func (q *Queries) SelectByRequiredBool(ctx context.Context, requiredBool bool) (
 			&i.OptionalTime,
 			&i.RequiredBytes,
 			&i.OptionalBytes,
+			&i.ArrayStrings,
+			&i.ArrayInts,
+			&i.ArrayBools,
+			&i.ArrayFloats,
+			&i.ArrayTimestamps,
+			&i.ArrayDates,
+			&i.JsonData,
+			&i.Location,
 		); err != nil {
 			return nil, err
 		}
@@ -845,7 +1085,7 @@ func (q *Queries) SelectByRequiredBool(ctx context.Context, requiredBool bool) (
 }
 
 const selectByRequiredFloat = `-- name: SelectByRequiredFloat :many
-SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes FROM sqlce2etest.type_tests WHERE required_float = ?
+SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes, array_strings, array_ints, array_bools, array_floats, array_timestamps, array_dates, json_data, location FROM sqlce2etest.type_tests WHERE required_float = ?
 `
 
 func (q *Queries) SelectByRequiredFloat(ctx context.Context, requiredFloat float64) ([]Sqlce2etestTypeTest, error) {
@@ -878,6 +1118,14 @@ func (q *Queries) SelectByRequiredFloat(ctx context.Context, requiredFloat float
 			&i.OptionalTime,
 			&i.RequiredBytes,
 			&i.OptionalBytes,
+			&i.ArrayStrings,
+			&i.ArrayInts,
+			&i.ArrayBools,
+			&i.ArrayFloats,
+			&i.ArrayTimestamps,
+			&i.ArrayDates,
+			&i.JsonData,
+			&i.Location,
 		); err != nil {
 			return nil, err
 		}
@@ -893,7 +1141,7 @@ func (q *Queries) SelectByRequiredFloat(ctx context.Context, requiredFloat float
 }
 
 const selectByRequiredInt = `-- name: SelectByRequiredInt :many
-SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes FROM sqlce2etest.type_tests WHERE required_int = ?
+SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes, array_strings, array_ints, array_bools, array_floats, array_timestamps, array_dates, json_data, location FROM sqlce2etest.type_tests WHERE required_int = ?
 `
 
 func (q *Queries) SelectByRequiredInt(ctx context.Context, requiredInt int64) ([]Sqlce2etestTypeTest, error) {
@@ -926,6 +1174,14 @@ func (q *Queries) SelectByRequiredInt(ctx context.Context, requiredInt int64) ([
 			&i.OptionalTime,
 			&i.RequiredBytes,
 			&i.OptionalBytes,
+			&i.ArrayStrings,
+			&i.ArrayInts,
+			&i.ArrayBools,
+			&i.ArrayFloats,
+			&i.ArrayTimestamps,
+			&i.ArrayDates,
+			&i.JsonData,
+			&i.Location,
 		); err != nil {
 			return nil, err
 		}
@@ -941,7 +1197,7 @@ func (q *Queries) SelectByRequiredInt(ctx context.Context, requiredInt int64) ([
 }
 
 const selectByRequiredNumeric = `-- name: SelectByRequiredNumeric :many
-SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes FROM sqlce2etest.type_tests WHERE required_numeric = ?
+SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes, array_strings, array_ints, array_bools, array_floats, array_timestamps, array_dates, json_data, location FROM sqlce2etest.type_tests WHERE required_numeric = ?
 `
 
 func (q *Queries) SelectByRequiredNumeric(ctx context.Context, requiredNumeric string) ([]Sqlce2etestTypeTest, error) {
@@ -974,6 +1230,14 @@ func (q *Queries) SelectByRequiredNumeric(ctx context.Context, requiredNumeric s
 			&i.OptionalTime,
 			&i.RequiredBytes,
 			&i.OptionalBytes,
+			&i.ArrayStrings,
+			&i.ArrayInts,
+			&i.ArrayBools,
+			&i.ArrayFloats,
+			&i.ArrayTimestamps,
+			&i.ArrayDates,
+			&i.JsonData,
+			&i.Location,
 		); err != nil {
 			return nil, err
 		}
@@ -989,7 +1253,7 @@ func (q *Queries) SelectByRequiredNumeric(ctx context.Context, requiredNumeric s
 }
 
 const selectByRequiredString = `-- name: SelectByRequiredString :many
-SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes FROM sqlce2etest.type_tests WHERE required_string = ?
+SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes, array_strings, array_ints, array_bools, array_floats, array_timestamps, array_dates, json_data, location FROM sqlce2etest.type_tests WHERE required_string = ?
 `
 
 func (q *Queries) SelectByRequiredString(ctx context.Context, requiredString string) ([]Sqlce2etestTypeTest, error) {
@@ -1022,6 +1286,14 @@ func (q *Queries) SelectByRequiredString(ctx context.Context, requiredString str
 			&i.OptionalTime,
 			&i.RequiredBytes,
 			&i.OptionalBytes,
+			&i.ArrayStrings,
+			&i.ArrayInts,
+			&i.ArrayBools,
+			&i.ArrayFloats,
+			&i.ArrayTimestamps,
+			&i.ArrayDates,
+			&i.JsonData,
+			&i.Location,
 		); err != nil {
 			return nil, err
 		}
@@ -1037,7 +1309,7 @@ func (q *Queries) SelectByRequiredString(ctx context.Context, requiredString str
 }
 
 const selectByRequiredTimestamp = `-- name: SelectByRequiredTimestamp :many
-SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes FROM sqlce2etest.type_tests WHERE required_timestamp = ?
+SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes, array_strings, array_ints, array_bools, array_floats, array_timestamps, array_dates, json_data, location FROM sqlce2etest.type_tests WHERE required_timestamp = ?
 `
 
 func (q *Queries) SelectByRequiredTimestamp(ctx context.Context, requiredTimestamp time.Time) ([]Sqlce2etestTypeTest, error) {
@@ -1070,6 +1342,14 @@ func (q *Queries) SelectByRequiredTimestamp(ctx context.Context, requiredTimesta
 			&i.OptionalTime,
 			&i.RequiredBytes,
 			&i.OptionalBytes,
+			&i.ArrayStrings,
+			&i.ArrayInts,
+			&i.ArrayBools,
+			&i.ArrayFloats,
+			&i.ArrayTimestamps,
+			&i.ArrayDates,
+			&i.JsonData,
+			&i.Location,
 		); err != nil {
 			return nil, err
 		}
@@ -1118,7 +1398,7 @@ func (q *Queries) SelectInactiveUsers(ctx context.Context) ([]Sqlce2etestUser, e
 }
 
 const selectProductsByIsActive = `-- name: SelectProductsByIsActive :many
-SELECT id, name, description, price, stock_quantity, category, is_active, created_at, updated_at FROM sqlce2etest.products WHERE is_active =  ?
+SELECT id, name, description, price, stock_quantity, category, is_active, created_at, updated_at, tags, related_product_ids, specifications FROM sqlce2etest.products WHERE is_active =  ?
 `
 
 func (q *Queries) SelectProductsByIsActive(ctx context.Context, isActive bool) ([]Sqlce2etestProduct, error) {
@@ -1140,6 +1420,9 @@ func (q *Queries) SelectProductsByIsActive(ctx context.Context, isActive bool) (
 			&i.IsActive,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Tags,
+			&i.RelatedProductIds,
+			&i.Specifications,
 		); err != nil {
 			return nil, err
 		}
