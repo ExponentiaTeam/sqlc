@@ -1171,6 +1171,127 @@ func (q *Queries) TestOne(ctx context.Context) (Sqlce2etestUser, error) {
 	return i, err
 }
 
+const updateMultipleOptionalTypes = `-- name: UpdateMultipleOptionalTypes :exec
+UPDATE sqlce2etest.type_tests
+SET optional_string = ?,
+    optional_int = ?,
+    optional_bool = ?
+WHERE required_int = ?
+`
+
+type UpdateMultipleOptionalTypesParams struct {
+	OptionalString sql.NullString `json:"optional_string"`
+	OptionalInt    sql.NullInt64  `json:"optional_int"`
+	OptionalBool   sql.NullBool   `json:"optional_bool"`
+	RequiredInt    int64          `json:"required_int"`
+}
+
+func (q *Queries) UpdateMultipleOptionalTypes(ctx context.Context, arg UpdateMultipleOptionalTypesParams) error {
+	_, err := q.db.ExecContext(ctx, updateMultipleOptionalTypes,
+		arg.OptionalString.String,
+		arg.OptionalInt.Int64,
+		arg.OptionalBool.Bool,
+		arg.RequiredInt,
+	)
+	return err
+}
+
+const updateOptionalBool = `-- name: UpdateOptionalBool :exec
+UPDATE sqlce2etest.type_tests
+SET required_string = ?
+WHERE optional_bool = ?
+`
+
+type UpdateOptionalBoolParams struct {
+	RequiredString string       `json:"required_string"`
+	OptionalBool   sql.NullBool `json:"optional_bool"`
+}
+
+func (q *Queries) UpdateOptionalBool(ctx context.Context, arg UpdateOptionalBoolParams) error {
+	_, err := q.db.ExecContext(ctx, updateOptionalBool, arg.RequiredString, arg.OptionalBool.Bool)
+	return err
+}
+
+const updateOptionalFloat = `-- name: UpdateOptionalFloat :exec
+UPDATE sqlce2etest.type_tests
+SET required_string = ?
+WHERE optional_float = ?
+`
+
+type UpdateOptionalFloatParams struct {
+	RequiredString string          `json:"required_string"`
+	OptionalFloat  sql.NullFloat64 `json:"optional_float"`
+}
+
+func (q *Queries) UpdateOptionalFloat(ctx context.Context, arg UpdateOptionalFloatParams) error {
+	_, err := q.db.ExecContext(ctx, updateOptionalFloat, arg.RequiredString, arg.OptionalFloat.Float64)
+	return err
+}
+
+const updateOptionalInt = `-- name: UpdateOptionalInt :exec
+UPDATE sqlce2etest.type_tests
+SET required_string = ?
+WHERE optional_int = ?
+`
+
+type UpdateOptionalIntParams struct {
+	RequiredString string        `json:"required_string"`
+	OptionalInt    sql.NullInt64 `json:"optional_int"`
+}
+
+func (q *Queries) UpdateOptionalInt(ctx context.Context, arg UpdateOptionalIntParams) error {
+	_, err := q.db.ExecContext(ctx, updateOptionalInt, arg.RequiredString, arg.OptionalInt.Int64)
+	return err
+}
+
+const updateOptionalNumeric = `-- name: UpdateOptionalNumeric :exec
+UPDATE sqlce2etest.type_tests
+SET required_string = ?
+WHERE optional_numeric = ?
+`
+
+type UpdateOptionalNumericParams struct {
+	RequiredString  string         `json:"required_string"`
+	OptionalNumeric sql.NullString `json:"optional_numeric"`
+}
+
+func (q *Queries) UpdateOptionalNumeric(ctx context.Context, arg UpdateOptionalNumericParams) error {
+	_, err := q.db.ExecContext(ctx, updateOptionalNumeric, arg.RequiredString, arg.OptionalNumeric.String)
+	return err
+}
+
+const updateOptionalString = `-- name: UpdateOptionalString :exec
+UPDATE sqlce2etest.type_tests
+SET required_int = ?
+WHERE optional_string = ?
+`
+
+type UpdateOptionalStringParams struct {
+	RequiredInt    int64          `json:"required_int"`
+	OptionalString sql.NullString `json:"optional_string"`
+}
+
+func (q *Queries) UpdateOptionalString(ctx context.Context, arg UpdateOptionalStringParams) error {
+	_, err := q.db.ExecContext(ctx, updateOptionalString, arg.RequiredInt, arg.OptionalString.String)
+	return err
+}
+
+const updateOptionalTimestamp = `-- name: UpdateOptionalTimestamp :exec
+UPDATE sqlce2etest.type_tests
+SET required_string = ?
+WHERE optional_timestamp = ?
+`
+
+type UpdateOptionalTimestampParams struct {
+	RequiredString    string       `json:"required_string"`
+	OptionalTimestamp sql.NullTime `json:"optional_timestamp"`
+}
+
+func (q *Queries) UpdateOptionalTimestamp(ctx context.Context, arg UpdateOptionalTimestampParams) error {
+	_, err := q.db.ExecContext(ctx, updateOptionalTimestamp, arg.RequiredString, arg.OptionalTimestamp.Time)
+	return err
+}
+
 const updateProductStock = `-- name: UpdateProductStock :exec
 UPDATE sqlce2etest.products
 SET stock_quantity = ?, updated_at = CURRENT_TIMESTAMP()
@@ -1184,6 +1305,102 @@ type UpdateProductStockParams struct {
 
 func (q *Queries) UpdateProductStock(ctx context.Context, arg UpdateProductStockParams) error {
 	_, err := q.db.ExecContext(ctx, updateProductStock, arg.StockQuantity, arg.ID)
+	return err
+}
+
+const updateRequiredBool = `-- name: UpdateRequiredBool :exec
+UPDATE sqlce2etest.type_tests
+SET required_string = ?
+WHERE required_bool = ?
+`
+
+type UpdateRequiredBoolParams struct {
+	RequiredString string `json:"required_string"`
+	RequiredBool   bool   `json:"required_bool"`
+}
+
+func (q *Queries) UpdateRequiredBool(ctx context.Context, arg UpdateRequiredBoolParams) error {
+	_, err := q.db.ExecContext(ctx, updateRequiredBool, arg.RequiredString, arg.RequiredBool)
+	return err
+}
+
+const updateRequiredFloat = `-- name: UpdateRequiredFloat :exec
+UPDATE sqlce2etest.type_tests
+SET required_string = ?
+WHERE required_float = ?
+`
+
+type UpdateRequiredFloatParams struct {
+	RequiredString string  `json:"required_string"`
+	RequiredFloat  float64 `json:"required_float"`
+}
+
+func (q *Queries) UpdateRequiredFloat(ctx context.Context, arg UpdateRequiredFloatParams) error {
+	_, err := q.db.ExecContext(ctx, updateRequiredFloat, arg.RequiredString, arg.RequiredFloat)
+	return err
+}
+
+const updateRequiredInt = `-- name: UpdateRequiredInt :exec
+UPDATE sqlce2etest.type_tests
+SET required_string = ?
+WHERE required_int = ?
+`
+
+type UpdateRequiredIntParams struct {
+	RequiredString string `json:"required_string"`
+	RequiredInt    int64  `json:"required_int"`
+}
+
+func (q *Queries) UpdateRequiredInt(ctx context.Context, arg UpdateRequiredIntParams) error {
+	_, err := q.db.ExecContext(ctx, updateRequiredInt, arg.RequiredString, arg.RequiredInt)
+	return err
+}
+
+const updateRequiredNumeric = `-- name: UpdateRequiredNumeric :exec
+UPDATE sqlce2etest.type_tests
+SET required_string = ?
+WHERE required_numeric = ?
+`
+
+type UpdateRequiredNumericParams struct {
+	RequiredString  string `json:"required_string"`
+	RequiredNumeric string `json:"required_numeric"`
+}
+
+func (q *Queries) UpdateRequiredNumeric(ctx context.Context, arg UpdateRequiredNumericParams) error {
+	_, err := q.db.ExecContext(ctx, updateRequiredNumeric, arg.RequiredString, arg.RequiredNumeric)
+	return err
+}
+
+const updateRequiredString = `-- name: UpdateRequiredString :exec
+UPDATE sqlce2etest.type_tests
+SET required_int = ?
+WHERE required_string = ?
+`
+
+type UpdateRequiredStringParams struct {
+	RequiredInt    int64  `json:"required_int"`
+	RequiredString string `json:"required_string"`
+}
+
+func (q *Queries) UpdateRequiredString(ctx context.Context, arg UpdateRequiredStringParams) error {
+	_, err := q.db.ExecContext(ctx, updateRequiredString, arg.RequiredInt, arg.RequiredString)
+	return err
+}
+
+const updateRequiredTimestamp = `-- name: UpdateRequiredTimestamp :exec
+UPDATE sqlce2etest.type_tests
+SET required_string = ?
+WHERE required_timestamp = ?
+`
+
+type UpdateRequiredTimestampParams struct {
+	RequiredString    string    `json:"required_string"`
+	RequiredTimestamp time.Time `json:"required_timestamp"`
+}
+
+func (q *Queries) UpdateRequiredTimestamp(ctx context.Context, arg UpdateRequiredTimestampParams) error {
+	_, err := q.db.ExecContext(ctx, updateRequiredTimestamp, arg.RequiredString, arg.RequiredTimestamp)
 	return err
 }
 
