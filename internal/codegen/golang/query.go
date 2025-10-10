@@ -21,6 +21,10 @@ type QueryValue struct {
 	// Column is kept so late in the generation process around to differentiate
 	// between mysql slices and pg arrays
 	Column *plugin.Column
+
+	// Engine name (e.g. "postgresql", "mysql", "bigquery")
+	// Used for engine-specific workarounds in parameter handling
+	Engine string
 }
 
 func (v QueryValue) EmitStruct() bool {
@@ -127,19 +131,59 @@ func (v QueryValue) Params() string {
 	if v.isEmpty() {
 		return ""
 	}
+
+	// Helper function to unwrap sql.Null* types for BigQuery
+	// The viant/bigquery driver doesn't respect the driver.Valuer interface,
+	// so we must unwrap sql.Null* types to pass plain values as parameters
+	unwrapSqlNull := func(paramName, typ string) string {
+		// Only process sql.Null* types
+		if !strings.HasPrefix(typ, "sql.Null") {
+			return paramName
+		}
+
+		// Only unwrap for BigQuery engine
+		// PostgreSQL and MySQL drivers properly handle sql.Null* via driver.Valuer
+		if v.Engine != "bigquery" {
+			return paramName
+		}
+
+		// Unwrap sql.Null* types to their underlying field values
+		switch typ {
+		case "sql.NullBool":
+			return paramName + ".Bool"
+		case "sql.NullInt16":
+			return paramName + ".Int16"
+		case "sql.NullInt32":
+			return paramName + ".Int32"
+		case "sql.NullInt64":
+			return paramName + ".Int64"
+		case "sql.NullString":
+			return paramName + ".String"
+		case "sql.NullFloat64":
+			return paramName + ".Float64"
+		case "sql.NullTime":
+			return paramName + ".Time"
+		case "sql.NullByte":
+			return paramName + ".Byte"
+		default:
+			// Unknown sql.Null* type, pass through unchanged
+			return paramName
+		}
+	}
+
 	var out []string
 	if v.Struct == nil {
 		if !v.Column.IsSqlcSlice && strings.HasPrefix(v.Typ, "[]") && v.Typ != "[]byte" && !v.SQLDriver.IsPGX() {
 			out = append(out, "pq.Array("+escape(v.Name)+")")
 		} else {
-			out = append(out, escape(v.Name))
+			out = append(out, unwrapSqlNull(escape(v.Name), v.Typ))
 		}
 	} else {
 		for _, f := range v.Struct.Fields {
 			if !f.HasSqlcSlice() && strings.HasPrefix(f.Type, "[]") && f.Type != "[]byte" && !v.SQLDriver.IsPGX() {
 				out = append(out, "pq.Array("+escape(v.VariableForField(f))+")")
 			} else {
-				out = append(out, escape(v.VariableForField(f)))
+				out = append(out, unwrapSqlNull(escape(v.VariableForField(f)), f.Type))
 			}
 		}
 	}

@@ -56,7 +56,7 @@ func (q *Queries) CreateProduct(ctx context.Context, arg CreateProductParams) er
 	_, err := q.db.ExecContext(ctx, createProduct,
 		arg.ID,
 		arg.Name,
-		arg.Description,
+		arg.Description.String,
 		arg.Price,
 		arg.StockQuantity,
 		arg.Category,
@@ -203,23 +203,23 @@ type InsertTypeTestParams struct {
 func (q *Queries) InsertTypeTest(ctx context.Context, arg InsertTypeTestParams) error {
 	_, err := q.db.ExecContext(ctx, insertTypeTest,
 		arg.RequiredInt,
-		arg.OptionalInt,
+		arg.OptionalInt.Int64,
 		arg.RequiredString,
-		arg.OptionalString,
+		arg.OptionalString.String,
 		arg.RequiredBool,
-		arg.OptionalBool,
+		arg.OptionalBool.Bool,
 		arg.RequiredFloat,
-		arg.OptionalFloat,
+		arg.OptionalFloat.Float64,
 		arg.RequiredNumeric,
-		arg.OptionalNumeric,
+		arg.OptionalNumeric.String,
 		arg.RequiredTimestamp,
-		arg.OptionalTimestamp,
+		arg.OptionalTimestamp.Time,
 		arg.RequiredDate,
-		arg.OptionalDate,
+		arg.OptionalDate.Time,
 		arg.RequiredDatetime,
-		arg.OptionalDatetime,
+		arg.OptionalDatetime.Time,
 		arg.RequiredTime,
-		arg.OptionalTime,
+		arg.OptionalTime.String,
 		arg.RequiredBytes,
 		arg.OptionalBytes,
 	)
@@ -513,7 +513,7 @@ SELECT required_int, optional_int, required_string, optional_string, required_bo
 `
 
 func (q *Queries) SelectByOptionalBool(ctx context.Context, optionalBool sql.NullBool) ([]Sqlce2etestTypeTest, error) {
-	rows, err := q.db.QueryContext(ctx, selectByOptionalBool, optionalBool)
+	rows, err := q.db.QueryContext(ctx, selectByOptionalBool, optionalBool.Bool)
 	if err != nil {
 		return nil, err
 	}
@@ -561,7 +561,7 @@ SELECT required_int, optional_int, required_string, optional_string, required_bo
 `
 
 func (q *Queries) SelectByOptionalFloat(ctx context.Context, optionalFloat sql.NullFloat64) ([]Sqlce2etestTypeTest, error) {
-	rows, err := q.db.QueryContext(ctx, selectByOptionalFloat, optionalFloat)
+	rows, err := q.db.QueryContext(ctx, selectByOptionalFloat, optionalFloat.Float64)
 	if err != nil {
 		return nil, err
 	}
@@ -609,7 +609,7 @@ SELECT required_int, optional_int, required_string, optional_string, required_bo
 `
 
 func (q *Queries) SelectByOptionalInt(ctx context.Context, optionalInt sql.NullInt64) ([]Sqlce2etestTypeTest, error) {
-	rows, err := q.db.QueryContext(ctx, selectByOptionalInt, optionalInt)
+	rows, err := q.db.QueryContext(ctx, selectByOptionalInt, optionalInt.Int64)
 	if err != nil {
 		return nil, err
 	}
@@ -657,7 +657,7 @@ SELECT required_int, optional_int, required_string, optional_string, required_bo
 `
 
 func (q *Queries) SelectByOptionalNumeric(ctx context.Context, optionalNumeric sql.NullString) ([]Sqlce2etestTypeTest, error) {
-	rows, err := q.db.QueryContext(ctx, selectByOptionalNumeric, optionalNumeric)
+	rows, err := q.db.QueryContext(ctx, selectByOptionalNumeric, optionalNumeric.String)
 	if err != nil {
 		return nil, err
 	}
@@ -705,7 +705,7 @@ SELECT required_int, optional_int, required_string, optional_string, required_bo
 `
 
 func (q *Queries) SelectByOptionalString(ctx context.Context, optionalString sql.NullString) ([]Sqlce2etestTypeTest, error) {
-	rows, err := q.db.QueryContext(ctx, selectByOptionalString, optionalString)
+	rows, err := q.db.QueryContext(ctx, selectByOptionalString, optionalString.String)
 	if err != nil {
 		return nil, err
 	}
@@ -753,7 +753,7 @@ SELECT required_int, optional_int, required_string, optional_string, required_bo
 `
 
 func (q *Queries) SelectByOptionalTimestamp(ctx context.Context, optionalTimestamp sql.NullTime) ([]Sqlce2etestTypeTest, error) {
-	rows, err := q.db.QueryContext(ctx, selectByOptionalTimestamp, optionalTimestamp)
+	rows, err := q.db.QueryContext(ctx, selectByOptionalTimestamp, optionalTimestamp.Time)
 	if err != nil {
 		return nil, err
 	}
