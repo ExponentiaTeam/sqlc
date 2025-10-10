@@ -89,27 +89,41 @@ func bigqueryType(req *plugin.GenerateRequest, options *opts.Options, col *plugi
 		return "[]byte"
 
 	// Date and time types
+	// BigQuery has distinct temporal types:
+	// - DATE, TIME, DATETIME are timezone-agnostic → use civil types
+	// - TIMESTAMP has timezone (always UTC) → use time.Time
+	// Reference: https://cloud.google.com/bigquery/docs/reference/standard-sql/data-types#datetime_types
 	case "DATE":
+		// DATE represents a calendar date independent of timezone
+		// Canonical mapping: DATE → civil.Date
 		if notNull {
-			return "time.Time"
+			return "civil.Date"
 		}
-		return "sql.NullTime"
+		// TODO: Use sql.Null[civil.Date] when available in future Go versions
+		// For now, use civil.Date with pointer for nullability
+		return "*civil.Date"
 
 	case "DATETIME":
+		// DATETIME represents a date and time without timezone
+		// Canonical mapping: DATETIME → civil.DateTime
 		if notNull {
-			return "time.Time"
+			return "civil.DateTime"
 		}
-		return "sql.NullTime"
+		// TODO: Use sql.Null[civil.DateTime] when available in future Go versions
+		return "*civil.DateTime"
 
 	case "TIME":
-		// TIME in BigQuery is time of day independent of date
-		// Can be represented as time.Time with a reference date, or as string
+		// TIME represents time-of-day independent of date and timezone
+		// Canonical mapping: TIME → civil.Time
 		if notNull {
-			return "string"
+			return "civil.Time"
 		}
-		return "sql.NullString"
+		// TODO: Use sql.Null[civil.Time] when available in future Go versions
+		return "*civil.Time"
 
 	case "TIMESTAMP":
+		// TIMESTAMP represents an absolute point in time with microsecond precision
+		// Always in UTC timezone → time.Time is correct
 		if notNull {
 			return "time.Time"
 		}
