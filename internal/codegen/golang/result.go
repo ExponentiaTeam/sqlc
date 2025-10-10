@@ -226,7 +226,7 @@ func buildQueries(req *plugin.GenerateRequest, options *opts.Options, structs []
 			Comments:     comments,
 			Table:        query.InsertIntoTable,
 		}
-		sqlpkg := parseDriver(options.SqlPackage)
+		sqlpkg := parseDriver(options.SqlPackage, req.Settings.GetEngine())
 
 		qpl := int(*options.QueryParameterLimit)
 

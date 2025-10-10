@@ -28,6 +28,7 @@ const (
 	SQLDriverPGXV5                      = "github.com/jackc/pgx/v5"
 	SQLDriverLibPQ                      = "github.com/lib/pq"
 	SQLDriverGoSQLDriverMySQL           = "github.com/go-sql-driver/mysql"
+	SQLDriverViantBigQuery              = "github.com/viant/bigquery"
 )
 
 var validDrivers = map[string]struct{}{
@@ -35,6 +36,7 @@ var validDrivers = map[string]struct{}{
 	string(SQLDriverPGXV5):            {},
 	string(SQLDriverLibPQ):            {},
 	string(SQLDriverGoSQLDriverMySQL): {},
+	string(SQLDriverViantBigQuery):    {},
 }
 
 func validateDriver(sqlDriver string) error {
@@ -50,6 +52,14 @@ func (d SQLDriver) IsPGX() bool {
 
 func (d SQLDriver) IsGoSQLDriverMySQL() bool {
 	return d == SQLDriverGoSQLDriverMySQL
+}
+
+func (d SQLDriver) IsLibPQ() bool {
+	return d == SQLDriverLibPQ
+}
+
+func (d SQLDriver) IsViant() bool {
+	return d == SQLDriverViantBigQuery
 }
 
 func (d SQLDriver) Package() string {

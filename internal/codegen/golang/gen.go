@@ -169,6 +169,7 @@ func generate(req *plugin.GenerateRequest, options *opts.Options, enums []Enum, 
 		Queries: queries,
 		Enums:   enums,
 		Structs: structs,
+		Engine:  req.Settings.GetEngine(),
 	}
 
 	tctx := tmplCtx{
@@ -183,7 +184,7 @@ func generate(req *plugin.GenerateRequest, options *opts.Options, enums []Enum, 
 		EmitAllEnumValues:         options.EmitAllEnumValues,
 		UsesCopyFrom:              usesCopyFrom(queries),
 		UsesBatch:                 usesBatch(queries),
-		SQLDriver:                 parseDriver(options.SqlPackage),
+		SQLDriver:                 parseDriver(options.SqlPackage, req.Settings.GetEngine()),
 		Q:                         "`",
 		Package:                   options.Package,
 		Enums:                     enums,
