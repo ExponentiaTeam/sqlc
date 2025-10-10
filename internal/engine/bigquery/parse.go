@@ -508,34 +508,32 @@ func convertCreateTableStatement(node *zetasqlast.CreateTableStatementNode) (ast
 					var fullTypeName string
 					isArray := false
 
-					// Check if this is an ArrayColumnSchemaNode (ARRAY type)
-					if arraySchema, ok := colSchema.(*zetasqlast.ArrayColumnSchemaNode); ok {
-						// This is an ARRAY column
-						isArray = true
+					// Check if this is an ARRAY type by examining the first child node
+					if colSchema.NumChildren() > 0 {
+						firstChild := colSchema.Child(0)
 
-						// Get the element type from the array
-						if elementSchema := arraySchema.ElementSchema(); elementSchema != nil {
-							// Element schema should be a SimpleColumnSchemaNode
-							if simpleSchema, ok := elementSchema.(*zetasqlast.SimpleColumnSchemaNode); ok {
-								if typeNameNode := simpleSchema.TypeName(); typeNameNode != nil {
-									var elementTypeParts []string
-									for _, name := range typeNameNode.Names() {
-										if name != nil {
-											elementTypeParts = append(elementTypeParts, name.Name())
-										}
-									}
-									if len(elementTypeParts) > 0 {
-										elementType := elementTypeParts[len(elementTypeParts)-1]
-										fullTypeName = fmt.Sprintf("ARRAY<%s>", elementType)
+						// For ARRAY types, the first child is a SimpleColumnSchemaNode (the element type)
+						// For simple types, the first child is a PathExpressionNode (the type name)
+						if elementSchema, ok := firstChild.(*zetasqlast.SimpleColumnSchemaNode); ok {
+							// This is an ARRAY column - the child is the element schema
+							isArray = true
+
+							if typeNameNode := elementSchema.TypeName(); typeNameNode != nil {
+								var elementTypeParts []string
+								for _, name := range typeNameNode.Names() {
+									if name != nil {
+										elementTypeParts = append(elementTypeParts, name.Name())
 									}
 								}
+								if len(elementTypeParts) > 0 {
+									elementType := elementTypeParts[len(elementTypeParts)-1]
+									fullTypeName = fmt.Sprintf("ARRAY<%s>", elementType)
+								}
 							}
-						}
-					} else if simpleSchema, ok := colSchema.(*zetasqlast.SimpleColumnSchemaNode); ok {
-						// This is a simple (non-array) type
-						if typeNameNode := simpleSchema.TypeName(); typeNameNode != nil {
+						} else if pathExpr, ok := firstChild.(*zetasqlast.PathExpressionNode); ok {
+							// This is a simple (non-array) type
 							var typeParts []string
-							for _, name := range typeNameNode.Names() {
+							for _, name := range pathExpr.Names() {
 								if name != nil {
 									typeParts = append(typeParts, name.Name())
 								}

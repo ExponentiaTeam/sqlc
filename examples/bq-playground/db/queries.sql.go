@@ -9,7 +9,10 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"math/big"
 	"time"
+
+	"github.com/lib/pq"
 )
 
 const createOrder = `-- name: CreateOrder :exec
@@ -18,12 +21,12 @@ VALUES (?, ?, ?, ?, ?, ?)
 `
 
 type CreateOrderParams struct {
-	ID         int64  `json:"id"`
-	UserID     int64  `json:"user_id"`
-	ProductID  int64  `json:"product_id"`
-	Quantity   int64  `json:"quantity"`
-	TotalPrice string `json:"total_price"`
-	Status     string `json:"status"`
+	ID         int64    `json:"id"`
+	UserID     int64    `json:"user_id"`
+	ProductID  int64    `json:"product_id"`
+	Quantity   int64    `json:"quantity"`
+	TotalPrice *big.Rat `json:"total_price"`
+	Status     string   `json:"status"`
 }
 
 func (q *Queries) CreateOrder(ctx context.Context, arg CreateOrderParams) error {
@@ -47,7 +50,7 @@ type CreateProductParams struct {
 	ID            int64          `json:"id"`
 	Name          string         `json:"name"`
 	Description   sql.NullString `json:"description"`
-	Price         string         `json:"price"`
+	Price         *big.Rat       `json:"price"`
 	StockQuantity int64          `json:"stock_quantity"`
 	Category      string         `json:"category"`
 	IsActive      bool           `json:"is_active"`
@@ -142,8 +145,8 @@ func (q *Queries) GetProduct(ctx context.Context, id int64) (Sqlce2etestProduct,
 		&i.IsActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.Tags,
-		&i.RelatedProductIds,
+		pq.Array(&i.Tags),
+		pq.Array(&i.RelatedProductIds),
 		&i.Specifications,
 	)
 	return i, err
@@ -178,9 +181,9 @@ type GetProductWithArraysAndJSONRow struct {
 	ID                int64           `json:"id"`
 	Name              string          `json:"name"`
 	Description       sql.NullString  `json:"description"`
-	Price             string          `json:"price"`
-	Tags              interface{}     `json:"tags"`
-	RelatedProductIds interface{}     `json:"related_product_ids"`
+	Price             *big.Rat        `json:"price"`
+	Tags              []string        `json:"tags"`
+	RelatedProductIds []int64         `json:"related_product_ids"`
 	Specifications    json.RawMessage `json:"specifications"`
 }
 
@@ -192,8 +195,8 @@ func (q *Queries) GetProductWithArraysAndJSON(ctx context.Context, id int64) (Ge
 		&i.Name,
 		&i.Description,
 		&i.Price,
-		&i.Tags,
-		&i.RelatedProductIds,
+		pq.Array(&i.Tags),
+		pq.Array(&i.RelatedProductIds),
 		&i.Specifications,
 	)
 	return i, err
@@ -240,8 +243,8 @@ type InsertTypeTestParams struct {
 	OptionalBool      sql.NullBool    `json:"optional_bool"`
 	RequiredFloat     float64         `json:"required_float"`
 	OptionalFloat     sql.NullFloat64 `json:"optional_float"`
-	RequiredNumeric   string          `json:"required_numeric"`
-	OptionalNumeric   sql.NullString  `json:"optional_numeric"`
+	RequiredNumeric   *big.Rat        `json:"required_numeric"`
+	OptionalNumeric   *big.Rat        `json:"optional_numeric"`
 	RequiredTimestamp time.Time       `json:"required_timestamp"`
 	OptionalTimestamp sql.NullTime    `json:"optional_timestamp"`
 	RequiredDate      time.Time       `json:"required_date"`
@@ -265,7 +268,7 @@ func (q *Queries) InsertTypeTest(ctx context.Context, arg InsertTypeTestParams) 
 		arg.RequiredFloat,
 		arg.OptionalFloat.Float64,
 		arg.RequiredNumeric,
-		arg.OptionalNumeric.String,
+		arg.OptionalNumeric,
 		arg.RequiredTimestamp,
 		arg.OptionalTimestamp.Time,
 		arg.RequiredDate,
@@ -288,10 +291,10 @@ ORDER BY name ASC
 `
 
 type ListProductsRow struct {
-	ID            int64  `json:"id"`
-	Name          string `json:"name"`
-	Price         string `json:"price"`
-	StockQuantity int64  `json:"stock_quantity"`
+	ID            int64    `json:"id"`
+	Name          string   `json:"name"`
+	Price         *big.Rat `json:"price"`
+	StockQuantity int64    `json:"stock_quantity"`
 }
 
 func (q *Queries) ListProducts(ctx context.Context, category string) ([]ListProductsRow, error) {
@@ -330,10 +333,10 @@ ORDER BY name ASC
 `
 
 type ListProductsByMultipleTagsRow struct {
-	ID    int64       `json:"id"`
-	Name  string      `json:"name"`
-	Price string      `json:"price"`
-	Tags  interface{} `json:"tags"`
+	ID    int64    `json:"id"`
+	Name  string   `json:"name"`
+	Price *big.Rat `json:"price"`
+	Tags  []string `json:"tags"`
 }
 
 func (q *Queries) ListProductsByMultipleTags(ctx context.Context) ([]ListProductsByMultipleTagsRow, error) {
@@ -349,7 +352,7 @@ func (q *Queries) ListProductsByMultipleTags(ctx context.Context) ([]ListProduct
 			&i.ID,
 			&i.Name,
 			&i.Price,
-			&i.Tags,
+			pq.Array(&i.Tags),
 		); err != nil {
 			return nil, err
 		}
@@ -372,15 +375,15 @@ ORDER BY price ASC
 `
 
 type ListProductsByPriceRangeParams struct {
-	Price   string `json:"price"`
-	Price_2 string `json:"price_2"`
+	Price   *big.Rat `json:"price"`
+	Price_2 *big.Rat `json:"price_2"`
 }
 
 type ListProductsByPriceRangeRow struct {
 	ID          int64          `json:"id"`
 	Name        string         `json:"name"`
 	Description sql.NullString `json:"description"`
-	Price       string         `json:"price"`
+	Price       *big.Rat       `json:"price"`
 	Category    string         `json:"category"`
 }
 
@@ -421,10 +424,10 @@ ORDER BY name ASC
 `
 
 type ListProductsByTagRow struct {
-	ID    int64       `json:"id"`
-	Name  string      `json:"name"`
-	Price string      `json:"price"`
-	Tags  interface{} `json:"tags"`
+	ID    int64    `json:"id"`
+	Name  string   `json:"name"`
+	Price *big.Rat `json:"price"`
+	Tags  []string `json:"tags"`
 }
 
 func (q *Queries) ListProductsByTag(ctx context.Context) ([]ListProductsByTagRow, error) {
@@ -440,7 +443,7 @@ func (q *Queries) ListProductsByTag(ctx context.Context) ([]ListProductsByTagRow
 			&i.ID,
 			&i.Name,
 			&i.Price,
-			&i.Tags,
+			pq.Array(&i.Tags),
 		); err != nil {
 			return nil, err
 		}
@@ -469,7 +472,7 @@ WHERE p1.id = ?
 type ListProductsWithRelatedRow struct {
 	ID                int64       `json:"id"`
 	Name              string      `json:"name"`
-	RelatedProductIds interface{} `json:"related_product_ids"`
+	RelatedProductIds []int64     `json:"related_product_ids"`
 	RelatedNames      interface{} `json:"related_names"`
 }
 
@@ -485,7 +488,7 @@ func (q *Queries) ListProductsWithRelated(ctx context.Context, id int64) ([]List
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
-			&i.RelatedProductIds,
+			pq.Array(&i.RelatedProductIds),
 			&i.RelatedNames,
 		); err != nil {
 			return nil, err
@@ -513,11 +516,11 @@ ORDER BY o.created_at DESC
 type ListUserOrdersRow struct {
 	ID           int64     `json:"id"`
 	Quantity     int64     `json:"quantity"`
-	TotalPrice   string    `json:"total_price"`
+	TotalPrice   *big.Rat  `json:"total_price"`
 	Status       string    `json:"status"`
 	CreatedAt    time.Time `json:"created_at"`
 	ProductName  string    `json:"product_name"`
-	ProductPrice string    `json:"product_price"`
+	ProductPrice *big.Rat  `json:"product_price"`
 }
 
 func (q *Queries) ListUserOrders(ctx context.Context, userID int64) ([]ListUserOrdersRow, error) {
@@ -726,12 +729,12 @@ func (q *Queries) SelectByOptionalBool(ctx context.Context, optionalBool sql.Nul
 			&i.OptionalTime,
 			&i.RequiredBytes,
 			&i.OptionalBytes,
-			&i.ArrayStrings,
-			&i.ArrayInts,
-			&i.ArrayBools,
-			&i.ArrayFloats,
-			&i.ArrayTimestamps,
-			&i.ArrayDates,
+			pq.Array(&i.ArrayStrings),
+			pq.Array(&i.ArrayInts),
+			pq.Array(&i.ArrayBools),
+			pq.Array(&i.ArrayFloats),
+			pq.Array(&i.ArrayTimestamps),
+			pq.Array(&i.ArrayDates),
 			&i.JsonData,
 			&i.Location,
 		); err != nil {
@@ -782,12 +785,12 @@ func (q *Queries) SelectByOptionalFloat(ctx context.Context, optionalFloat sql.N
 			&i.OptionalTime,
 			&i.RequiredBytes,
 			&i.OptionalBytes,
-			&i.ArrayStrings,
-			&i.ArrayInts,
-			&i.ArrayBools,
-			&i.ArrayFloats,
-			&i.ArrayTimestamps,
-			&i.ArrayDates,
+			pq.Array(&i.ArrayStrings),
+			pq.Array(&i.ArrayInts),
+			pq.Array(&i.ArrayBools),
+			pq.Array(&i.ArrayFloats),
+			pq.Array(&i.ArrayTimestamps),
+			pq.Array(&i.ArrayDates),
 			&i.JsonData,
 			&i.Location,
 		); err != nil {
@@ -838,12 +841,12 @@ func (q *Queries) SelectByOptionalInt(ctx context.Context, optionalInt sql.NullI
 			&i.OptionalTime,
 			&i.RequiredBytes,
 			&i.OptionalBytes,
-			&i.ArrayStrings,
-			&i.ArrayInts,
-			&i.ArrayBools,
-			&i.ArrayFloats,
-			&i.ArrayTimestamps,
-			&i.ArrayDates,
+			pq.Array(&i.ArrayStrings),
+			pq.Array(&i.ArrayInts),
+			pq.Array(&i.ArrayBools),
+			pq.Array(&i.ArrayFloats),
+			pq.Array(&i.ArrayTimestamps),
+			pq.Array(&i.ArrayDates),
 			&i.JsonData,
 			&i.Location,
 		); err != nil {
@@ -864,8 +867,8 @@ const selectByOptionalNumeric = `-- name: SelectByOptionalNumeric :many
 SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes, array_strings, array_ints, array_bools, array_floats, array_timestamps, array_dates, json_data, location FROM sqlce2etest.type_tests WHERE optional_numeric = ?
 `
 
-func (q *Queries) SelectByOptionalNumeric(ctx context.Context, optionalNumeric sql.NullString) ([]Sqlce2etestTypeTest, error) {
-	rows, err := q.db.QueryContext(ctx, selectByOptionalNumeric, optionalNumeric.String)
+func (q *Queries) SelectByOptionalNumeric(ctx context.Context, optionalNumeric *big.Rat) ([]Sqlce2etestTypeTest, error) {
+	rows, err := q.db.QueryContext(ctx, selectByOptionalNumeric, optionalNumeric)
 	if err != nil {
 		return nil, err
 	}
@@ -894,12 +897,12 @@ func (q *Queries) SelectByOptionalNumeric(ctx context.Context, optionalNumeric s
 			&i.OptionalTime,
 			&i.RequiredBytes,
 			&i.OptionalBytes,
-			&i.ArrayStrings,
-			&i.ArrayInts,
-			&i.ArrayBools,
-			&i.ArrayFloats,
-			&i.ArrayTimestamps,
-			&i.ArrayDates,
+			pq.Array(&i.ArrayStrings),
+			pq.Array(&i.ArrayInts),
+			pq.Array(&i.ArrayBools),
+			pq.Array(&i.ArrayFloats),
+			pq.Array(&i.ArrayTimestamps),
+			pq.Array(&i.ArrayDates),
 			&i.JsonData,
 			&i.Location,
 		); err != nil {
@@ -950,12 +953,12 @@ func (q *Queries) SelectByOptionalString(ctx context.Context, optionalString sql
 			&i.OptionalTime,
 			&i.RequiredBytes,
 			&i.OptionalBytes,
-			&i.ArrayStrings,
-			&i.ArrayInts,
-			&i.ArrayBools,
-			&i.ArrayFloats,
-			&i.ArrayTimestamps,
-			&i.ArrayDates,
+			pq.Array(&i.ArrayStrings),
+			pq.Array(&i.ArrayInts),
+			pq.Array(&i.ArrayBools),
+			pq.Array(&i.ArrayFloats),
+			pq.Array(&i.ArrayTimestamps),
+			pq.Array(&i.ArrayDates),
 			&i.JsonData,
 			&i.Location,
 		); err != nil {
@@ -1006,12 +1009,12 @@ func (q *Queries) SelectByOptionalTimestamp(ctx context.Context, optionalTimesta
 			&i.OptionalTime,
 			&i.RequiredBytes,
 			&i.OptionalBytes,
-			&i.ArrayStrings,
-			&i.ArrayInts,
-			&i.ArrayBools,
-			&i.ArrayFloats,
-			&i.ArrayTimestamps,
-			&i.ArrayDates,
+			pq.Array(&i.ArrayStrings),
+			pq.Array(&i.ArrayInts),
+			pq.Array(&i.ArrayBools),
+			pq.Array(&i.ArrayFloats),
+			pq.Array(&i.ArrayTimestamps),
+			pq.Array(&i.ArrayDates),
 			&i.JsonData,
 			&i.Location,
 		); err != nil {
@@ -1062,12 +1065,12 @@ func (q *Queries) SelectByRequiredBool(ctx context.Context, requiredBool bool) (
 			&i.OptionalTime,
 			&i.RequiredBytes,
 			&i.OptionalBytes,
-			&i.ArrayStrings,
-			&i.ArrayInts,
-			&i.ArrayBools,
-			&i.ArrayFloats,
-			&i.ArrayTimestamps,
-			&i.ArrayDates,
+			pq.Array(&i.ArrayStrings),
+			pq.Array(&i.ArrayInts),
+			pq.Array(&i.ArrayBools),
+			pq.Array(&i.ArrayFloats),
+			pq.Array(&i.ArrayTimestamps),
+			pq.Array(&i.ArrayDates),
 			&i.JsonData,
 			&i.Location,
 		); err != nil {
@@ -1118,12 +1121,12 @@ func (q *Queries) SelectByRequiredFloat(ctx context.Context, requiredFloat float
 			&i.OptionalTime,
 			&i.RequiredBytes,
 			&i.OptionalBytes,
-			&i.ArrayStrings,
-			&i.ArrayInts,
-			&i.ArrayBools,
-			&i.ArrayFloats,
-			&i.ArrayTimestamps,
-			&i.ArrayDates,
+			pq.Array(&i.ArrayStrings),
+			pq.Array(&i.ArrayInts),
+			pq.Array(&i.ArrayBools),
+			pq.Array(&i.ArrayFloats),
+			pq.Array(&i.ArrayTimestamps),
+			pq.Array(&i.ArrayDates),
 			&i.JsonData,
 			&i.Location,
 		); err != nil {
@@ -1174,12 +1177,12 @@ func (q *Queries) SelectByRequiredInt(ctx context.Context, requiredInt int64) ([
 			&i.OptionalTime,
 			&i.RequiredBytes,
 			&i.OptionalBytes,
-			&i.ArrayStrings,
-			&i.ArrayInts,
-			&i.ArrayBools,
-			&i.ArrayFloats,
-			&i.ArrayTimestamps,
-			&i.ArrayDates,
+			pq.Array(&i.ArrayStrings),
+			pq.Array(&i.ArrayInts),
+			pq.Array(&i.ArrayBools),
+			pq.Array(&i.ArrayFloats),
+			pq.Array(&i.ArrayTimestamps),
+			pq.Array(&i.ArrayDates),
 			&i.JsonData,
 			&i.Location,
 		); err != nil {
@@ -1200,7 +1203,7 @@ const selectByRequiredNumeric = `-- name: SelectByRequiredNumeric :many
 SELECT required_int, optional_int, required_string, optional_string, required_bool, optional_bool, required_float, optional_float, required_numeric, optional_numeric, required_timestamp, optional_timestamp, required_date, optional_date, required_datetime, optional_datetime, required_time, optional_time, required_bytes, optional_bytes, array_strings, array_ints, array_bools, array_floats, array_timestamps, array_dates, json_data, location FROM sqlce2etest.type_tests WHERE required_numeric = ?
 `
 
-func (q *Queries) SelectByRequiredNumeric(ctx context.Context, requiredNumeric string) ([]Sqlce2etestTypeTest, error) {
+func (q *Queries) SelectByRequiredNumeric(ctx context.Context, requiredNumeric *big.Rat) ([]Sqlce2etestTypeTest, error) {
 	rows, err := q.db.QueryContext(ctx, selectByRequiredNumeric, requiredNumeric)
 	if err != nil {
 		return nil, err
@@ -1230,12 +1233,12 @@ func (q *Queries) SelectByRequiredNumeric(ctx context.Context, requiredNumeric s
 			&i.OptionalTime,
 			&i.RequiredBytes,
 			&i.OptionalBytes,
-			&i.ArrayStrings,
-			&i.ArrayInts,
-			&i.ArrayBools,
-			&i.ArrayFloats,
-			&i.ArrayTimestamps,
-			&i.ArrayDates,
+			pq.Array(&i.ArrayStrings),
+			pq.Array(&i.ArrayInts),
+			pq.Array(&i.ArrayBools),
+			pq.Array(&i.ArrayFloats),
+			pq.Array(&i.ArrayTimestamps),
+			pq.Array(&i.ArrayDates),
 			&i.JsonData,
 			&i.Location,
 		); err != nil {
@@ -1286,12 +1289,12 @@ func (q *Queries) SelectByRequiredString(ctx context.Context, requiredString str
 			&i.OptionalTime,
 			&i.RequiredBytes,
 			&i.OptionalBytes,
-			&i.ArrayStrings,
-			&i.ArrayInts,
-			&i.ArrayBools,
-			&i.ArrayFloats,
-			&i.ArrayTimestamps,
-			&i.ArrayDates,
+			pq.Array(&i.ArrayStrings),
+			pq.Array(&i.ArrayInts),
+			pq.Array(&i.ArrayBools),
+			pq.Array(&i.ArrayFloats),
+			pq.Array(&i.ArrayTimestamps),
+			pq.Array(&i.ArrayDates),
 			&i.JsonData,
 			&i.Location,
 		); err != nil {
@@ -1342,12 +1345,12 @@ func (q *Queries) SelectByRequiredTimestamp(ctx context.Context, requiredTimesta
 			&i.OptionalTime,
 			&i.RequiredBytes,
 			&i.OptionalBytes,
-			&i.ArrayStrings,
-			&i.ArrayInts,
-			&i.ArrayBools,
-			&i.ArrayFloats,
-			&i.ArrayTimestamps,
-			&i.ArrayDates,
+			pq.Array(&i.ArrayStrings),
+			pq.Array(&i.ArrayInts),
+			pq.Array(&i.ArrayBools),
+			pq.Array(&i.ArrayFloats),
+			pq.Array(&i.ArrayTimestamps),
+			pq.Array(&i.ArrayDates),
 			&i.JsonData,
 			&i.Location,
 		); err != nil {
@@ -1420,8 +1423,8 @@ func (q *Queries) SelectProductsByIsActive(ctx context.Context, isActive bool) (
 			&i.IsActive,
 			&i.CreatedAt,
 			&i.UpdatedAt,
-			&i.Tags,
-			&i.RelatedProductIds,
+			pq.Array(&i.Tags),
+			pq.Array(&i.RelatedProductIds),
 			&i.Specifications,
 		); err != nil {
 			return nil, err
@@ -1534,12 +1537,12 @@ WHERE optional_numeric = ?
 `
 
 type UpdateOptionalNumericParams struct {
-	RequiredString  string         `json:"required_string"`
-	OptionalNumeric sql.NullString `json:"optional_numeric"`
+	RequiredString  string   `json:"required_string"`
+	OptionalNumeric *big.Rat `json:"optional_numeric"`
 }
 
 func (q *Queries) UpdateOptionalNumeric(ctx context.Context, arg UpdateOptionalNumericParams) error {
-	_, err := q.db.ExecContext(ctx, updateOptionalNumeric, arg.RequiredString, arg.OptionalNumeric.String)
+	_, err := q.db.ExecContext(ctx, updateOptionalNumeric, arg.RequiredString, arg.OptionalNumeric)
 	return err
 }
 
@@ -1646,8 +1649,8 @@ WHERE required_numeric = ?
 `
 
 type UpdateRequiredNumericParams struct {
-	RequiredString  string `json:"required_string"`
-	RequiredNumeric string `json:"required_numeric"`
+	RequiredString  string   `json:"required_string"`
+	RequiredNumeric *big.Rat `json:"required_numeric"`
 }
 
 func (q *Queries) UpdateRequiredNumeric(ctx context.Context, arg UpdateRequiredNumericParams) error {

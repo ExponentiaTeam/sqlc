@@ -151,6 +151,7 @@ var stdlibTypes = map[string]string{
 	"net.HardwareAddr": "net",
 	"netip.Addr":       "net/netip",
 	"netip.Prefix":     "net/netip",
+	"*big.Rat":         "math/big",
 }
 
 var pqtypeTypes = map[string]struct{}{
