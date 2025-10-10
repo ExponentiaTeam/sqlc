@@ -94,6 +94,29 @@ type Sqlce2etestProduct struct {
 	UpdatedAt     time.Time      `json:"updated_at"`
 }
 
+type Sqlce2etestTypeTest struct {
+	RequiredInt       int64           `json:"required_int"`
+	OptionalInt       sql.NullInt64   `json:"optional_int"`
+	RequiredString    string          `json:"required_string"`
+	OptionalString    sql.NullString  `json:"optional_string"`
+	RequiredBool      bool            `json:"required_bool"`
+	OptionalBool      sql.NullBool    `json:"optional_bool"`
+	RequiredFloat     float64         `json:"required_float"`
+	OptionalFloat     sql.NullFloat64 `json:"optional_float"`
+	RequiredNumeric   string          `json:"required_numeric"`
+	OptionalNumeric   sql.NullString  `json:"optional_numeric"`
+	RequiredTimestamp time.Time       `json:"required_timestamp"`
+	OptionalTimestamp sql.NullTime    `json:"optional_timestamp"`
+	RequiredDate      time.Time       `json:"required_date"`
+	OptionalDate      sql.NullTime    `json:"optional_date"`
+	RequiredDatetime  time.Time       `json:"required_datetime"`
+	OptionalDatetime  sql.NullTime    `json:"optional_datetime"`
+	RequiredTime      string          `json:"required_time"`
+	OptionalTime      sql.NullString  `json:"optional_time"`
+	RequiredBytes     []byte          `json:"required_bytes"`
+	OptionalBytes     []byte          `json:"optional_bytes"`
+}
+
 type Sqlce2etestUser struct {
 	ID        int64     `json:"id"`
 	Username  string    `json:"username"`
