@@ -7,6 +7,7 @@ package db
 import (
 	"database/sql"
 	"encoding/json"
+	"math/big"
 	"time"
 )
 
@@ -78,7 +79,7 @@ type Sqlce2etestOrder struct {
 	UserID     int64     `json:"user_id"`
 	ProductID  int64     `json:"product_id"`
 	Quantity   int64     `json:"quantity"`
-	TotalPrice string    `json:"total_price"`
+	TotalPrice *big.Rat  `json:"total_price"`
 	Status     string    `json:"status"`
 	CreatedAt  time.Time `json:"created_at"`
 }
@@ -87,14 +88,14 @@ type Sqlce2etestProduct struct {
 	ID                int64           `json:"id"`
 	Name              string          `json:"name"`
 	Description       sql.NullString  `json:"description"`
-	Price             string          `json:"price"`
+	Price             *big.Rat        `json:"price"`
 	StockQuantity     int64           `json:"stock_quantity"`
 	Category          string          `json:"category"`
 	IsActive          bool            `json:"is_active"`
 	CreatedAt         time.Time       `json:"created_at"`
 	UpdatedAt         time.Time       `json:"updated_at"`
-	Tags              interface{}     `json:"tags"`
-	RelatedProductIds interface{}     `json:"related_product_ids"`
+	Tags              []string        `json:"tags"`
+	RelatedProductIds []int64         `json:"related_product_ids"`
 	Specifications    json.RawMessage `json:"specifications"`
 }
 
@@ -107,8 +108,8 @@ type Sqlce2etestTypeTest struct {
 	OptionalBool      sql.NullBool    `json:"optional_bool"`
 	RequiredFloat     float64         `json:"required_float"`
 	OptionalFloat     sql.NullFloat64 `json:"optional_float"`
-	RequiredNumeric   string          `json:"required_numeric"`
-	OptionalNumeric   sql.NullString  `json:"optional_numeric"`
+	RequiredNumeric   *big.Rat        `json:"required_numeric"`
+	OptionalNumeric   *big.Rat        `json:"optional_numeric"`
 	RequiredTimestamp time.Time       `json:"required_timestamp"`
 	OptionalTimestamp sql.NullTime    `json:"optional_timestamp"`
 	RequiredDate      time.Time       `json:"required_date"`
@@ -119,12 +120,12 @@ type Sqlce2etestTypeTest struct {
 	OptionalTime      sql.NullString  `json:"optional_time"`
 	RequiredBytes     []byte          `json:"required_bytes"`
 	OptionalBytes     []byte          `json:"optional_bytes"`
-	ArrayStrings      interface{}     `json:"array_strings"`
-	ArrayInts         interface{}     `json:"array_ints"`
-	ArrayBools        interface{}     `json:"array_bools"`
-	ArrayFloats       interface{}     `json:"array_floats"`
-	ArrayTimestamps   interface{}     `json:"array_timestamps"`
-	ArrayDates        interface{}     `json:"array_dates"`
+	ArrayStrings      []string        `json:"array_strings"`
+	ArrayInts         []int64         `json:"array_ints"`
+	ArrayBools        []bool          `json:"array_bools"`
+	ArrayFloats       []float64       `json:"array_floats"`
+	ArrayTimestamps   []time.Time     `json:"array_timestamps"`
+	ArrayDates        []time.Time     `json:"array_dates"`
 	JsonData          json.RawMessage `json:"json_data"`
 	Location          sql.NullString  `json:"location"`
 }

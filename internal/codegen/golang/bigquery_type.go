@@ -54,19 +54,13 @@ func bigqueryType(req *plugin.GenerateRequest, options *opts.Options, col *plugi
 	// Numeric types - BigQuery NUMERIC and BIGNUMERIC
 	case "NUMERIC", "DECIMAL":
 		// NUMERIC has precision 38, scale 9
-		// Map to string for safety, or use a decimal library
-		if notNull {
-			return "string"
-		}
-		return "sql.NullString"
+		// Use *big.Rat for exact decimal representation
+		return "*big.Rat"
 
 	case "BIGNUMERIC", "BIGDECIMAL":
 		// BIGNUMERIC has precision 76.76, scale 38
-		// Map to string for safety, or use a decimal library
-		if notNull {
-			return "string"
-		}
-		return "sql.NullString"
+		// Use *big.Rat for exact decimal representation
+		return "*big.Rat"
 
 	// Boolean
 	case "BOOL", "BOOLEAN":
