@@ -1,3 +1,5 @@
+//go:build bigquery
+
 package golang
 
 import (

@@ -1,3 +1,5 @@
+//go:build !bigquery
+
 package compiler
 
 import (
@@ -7,7 +9,6 @@ import (
 	"github.com/sqlc-dev/sqlc/internal/analyzer"
 	"github.com/sqlc-dev/sqlc/internal/config"
 	"github.com/sqlc-dev/sqlc/internal/dbmanager"
-	"github.com/sqlc-dev/sqlc/internal/engine/bigquery"
 	"github.com/sqlc-dev/sqlc/internal/engine/dolphin"
 	"github.com/sqlc-dev/sqlc/internal/engine/postgresql"
 	pganalyze "github.com/sqlc-dev/sqlc/internal/engine/postgresql/analyzer"
@@ -39,9 +40,7 @@ func NewCompiler(conf config.SQL, combo config.CombinedSettings) (*Compiler, err
 
 	switch conf.Engine {
 	case config.EngineBigQuery:
-		c.parser = bigquery.NewParser()
-		c.catalog = bigquery.NewCatalog()
-		c.selector = newDefaultSelector()
+		return nil, fmt.Errorf("bigquery engine not available in this build. Rebuild with '-tags bigquery' to enable BigQuery support")
 	case config.EngineSQLite:
 		c.parser = sqlite.NewParser()
 		c.catalog = sqlite.NewCatalog()

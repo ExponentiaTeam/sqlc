@@ -1,13 +1,22 @@
-.PHONY: build build-endtoend test test-ci test-examples test-endtoend start psql mysqlsh proto
+.PHONY: build build-endtoend test test-ci test-examples test-endtoend start psql mysqlsh proto build-bigquery install-bigquery test-bigquery
 
 build:
 	go build ./...
 
+build-bigquery:
+	go build -tags bigquery ./...
+
 install:
 	go install ./...
 
+install-bigquery:
+	go install -tags bigquery ./...
+
 test:
 	go test ./...
+
+test-bigquery:
+	go test -tags bigquery ./...
 
 test-managed:
 	MYSQL_SERVER_URI="invalid" POSTGRESQL_SERVER_URI="postgres://postgres:mysecretpassword@localhost:5432/postgres" go test -v ./...

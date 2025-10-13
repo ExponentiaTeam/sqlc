@@ -25,9 +25,23 @@ Check out [an interactive example](https://play.sqlc.dev/) to see it in action, 
 - PostgreSQL
 - MySQL
 - SQLite
-- BigQuery (experimental - in development)
+- BigQuery (experimental - opt-in)
 
-> **Note for BigQuery Development**: The BigQuery engine uses [go-zetasql](https://github.com/goccy/go-zetasql) which includes C++ dependencies via cgo. The first build can take 3+ minutes to compile. Subsequent builds use Go's build cache and are much faster.
+### Building with BigQuery Support
+
+BigQuery support is **optional** and disabled by default to avoid long compile times for users who don't need it.
+
+**Default build** (without BigQuery):
+```bash
+go build ./cmd/sqlc
+```
+
+**With BigQuery support** (requires `-tags bigquery`):
+```bash
+go build -tags bigquery ./cmd/sqlc
+```
+
+> **Why is BigQuery opt-in?** The BigQuery engine uses [go-zetasql](https://github.com/goccy/go-zetasql) which includes C++ dependencies via cgo. The first build can take 3+ minutes to compile. By making it opt-in, PostgreSQL, MySQL, and SQLite users get fast builds without the heavyweight dependency.
 
 ## Supported languages
 

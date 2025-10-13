@@ -1,3 +1,5 @@
+//go:build bigquery
+
 package bigquery
 
 import "github.com/sqlc-dev/sqlc/internal/sql/catalog"

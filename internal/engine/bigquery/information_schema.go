@@ -1,3 +1,5 @@
+//go:build bigquery
+
 // BigQuery INFORMATION_SCHEMA implementation
 // Based on: https://cloud.google.com/bigquery/docs/information-schema-intro
 
